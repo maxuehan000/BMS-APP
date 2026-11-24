@@ -46,7 +46,6 @@ extern void CalibZeroCurrent(void);
 extern void CalibDsgCur(u8 *uartbuf);
 extern void CalibChgCur(u8 *uartbuf);
 extern void CalibBat(void);
-extern void CalibTotalVol(u8 *uartbuf);
 extern void CalibInit(void);
 extern void CalibCurBias(void);
 

@@ -1659,7 +1659,7 @@ void HwSleepEnter(void)
 
 	McuWakeupConfig(ENABLE);
 
-	McuRtcWakeUp(ENABLE);	/* 暂时关闭 RTC 定时唤醒 */
+	McuRtcWakeUp(ENABLE);	/* RTC 定时唤醒 */
 
 	SysTick_Set(SystemCoreClock/1000, DISABLE);
 }
@@ -1790,12 +1790,13 @@ void SET_SCL_IN(u8 DevI2C)
 {
 	SET_SCL_HIGH(DevI2C);
 }
-void SET_SCL_OUT(u8 DevI2C)
-{
-}
 void SET_SDA_IN(u8 DevI2C)
 {
 	SET_SDA_HIGH(DevI2C);
+}
+
+void SET_SCL_OUT(u8 DevI2C)
+{
 }
 void SET_SDA_OUT(u8 DevI2C)
 {

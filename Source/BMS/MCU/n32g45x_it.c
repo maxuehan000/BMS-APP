@@ -159,13 +159,7 @@ void DebugMon_Handler(void)
 //extern volatile u8 SysTickTimer;
 void SysTick_Handler(void)
 {
-	static u8 RgbTick10ms = 0;
 	SysTickTimer++;
-	if (++RgbTick10ms >= TIMEBASE_LOOP)   /* 10ms ???? RGB */
-	{
-		RgbTick10ms = 0;
-		RGBPwmUp();
-	}
 }
 
 /**
@@ -349,23 +343,10 @@ void EXTI9_5_IRQHandler(void)
  */
 void EXTI15_10_IRQHandler(void)
 {  
-//	if(RESET != EXTI_GetITStatus(KEY_ON_EXIT_LINE))
-//	{
-//		PinWakeupFlag = 1;
-//		EXTI_ClrITPendBit(KEY_ON_EXIT_LINE);  
-//	}
-//    
-//	if(RESET != EXTI_GetITStatus(AFE_ALNT_EXIT_LINE))
-//	{		
-//		PinWakeupFlag = 1;
-//		EXTI_ClrITPendBit(AFE_ALNT_EXIT_LINE);
-//	}
-//    
-//	if(RESET != EXTI_GetITStatus(CAN_WKUP_EXIT_LINE))
-//	{
-//		PinWakeupFlag = 1;
-//		EXTI_ClrITPendBit(CAN_WKUP_EXIT_LINE);
-//	}
+	if(RESET != EXTI_GetITStatus(CAN_WKUP_EXIT_LINE))
+	{
+		EXTI_ClrITPendBit(CAN_WKUP_EXIT_LINE);
+	}
 }
 
 void RTC_WKUP_IRQHandler(void)

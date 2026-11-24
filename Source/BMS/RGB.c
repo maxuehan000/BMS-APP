@@ -47,6 +47,7 @@ typedef struct
 static const RGB_COLOR CLR_RED    = {255,   0,   0};
 static const RGB_COLOR CLR_GREEN  = {  0, 255,   0};
 static const RGB_COLOR CLR_YELLOW = {255, 255,   0};
+static const RGB_COLOR CLR_BLUE   = {  0,   0, 255};
 static const RGB_COLOR CLR_BLACK  = {  0,   0,   0};
 
 /* ==================== DMA 发送缓冲 ==================== */
@@ -351,7 +352,7 @@ void RGBPwmUp(void)
         else if (soc >= 95)                          /* 涓流充电 (只靠充电器在位) */
         {
             gLedTrigger = LED_CHG_TRICKLE;
-            RGBAllUpdata(&CLR_YELLOW);
+            RGBAllUpdata(&CLR_BLUE);
             return;
         }
         else if (ChgCurAvg > CHG_SMALL_CUR)          /* 0~95% 充电中: 有充电电流才算 */

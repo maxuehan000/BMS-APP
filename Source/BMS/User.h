@@ -51,12 +51,12 @@
 #define CHG_OVER_VOL_TOTAL_ST               (CHG_OVER_VOL_ST*CELL_NUM)
 #if defined PROJ_YAO_LONG || defined PROJ_XHT
 #define CHG_OVER_VOL                        4175
-#define CHG_OVER_VOL_RE                     4100
+#define CHG_OVER_VOL_RE                     4000
 #else
 #define CHG_OVER_VOL                        4200
 #define CHG_OVER_VOL_RE                     4050
 #endif
-#define CHG_OVER_VOL_TOTAL                  54200	// 过充保护总压 54.2V
+#define CHG_OVER_VOL_TOTAL                  54600	// 过充保护总压 54.6V
 #define CHG_OVER_VOL_TOTAL_RE               (CHG_OVER_VOL_RE*CELL_NUM)
 #define CHG_SMALL_CUR                       500
 #define CHG_SMALL_CUR_TOTALVOL              (4150*CELL_NUM)
@@ -111,7 +111,7 @@
 #define DIS_UV2_RE_VOL						2700
 
 // Ticks: 10ms
-#define DIS_UNDER_VOL_DELAY                 100      //0.5s
+#define DIS_UNDER_VOL_DELAY                 100      //1s
 #define DIS_UNDER_VOL_PRE_DELAY             50      //0.5s
 #define DIS_UNDER_VOL_RE_DELAY				100
 #define DIS_UV_POWER_OFF_DELAY				400
@@ -442,7 +442,7 @@ MainDef u16 BatError3Timer;                 // 电芯故障3检测计时器
 MainDef u16 DisUnderVolTimer[CELL_NUM];      // 过放检测计时器
 
 MainDefIdata u32 DisCurAvg;           // 马达1电流值
-MainDefIdata u32 DisCurAvg;      // 马达1电流检查值
+//MainDefIdata u32 DisCurAvg;      // 马达1电流检查值
 MainDef u16 DisOverCurTimer[4];          // 马达1过流计时器
 
 MainDef u16 ChgMinTimer;					// 充电总时长分针计时器
@@ -451,7 +451,7 @@ MainDef u16 ChgOverNtcDispSecTimer;         // 充电假充时长秒针计时器
 MainDef u16 ChgOverVolTimer[2];              // 充电单节过充计时器
 MainDef u16 ChgOverVolTotalTimer;           // 充电总电压过充计时器
 MainDef u16 ChgOverVolReTimer[2];            // 过充恢复计时器
-MainDefIdata u32 ChgCurAvg;                 // 充电电流值
+//MainDefIdata u32 ChgCurAvg;                 // 充电电流值
 MainDefIdata u32 ChgCurAvg;                 // 充电电流检查值
 MainDef u16 ChgOverCurTimer[3];             // 充电过流计时器
 MainDef u16 ChgSmallCurTimer;               // 充电小电流计时器

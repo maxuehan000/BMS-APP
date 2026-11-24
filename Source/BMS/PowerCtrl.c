@@ -87,6 +87,7 @@ void PowerSafeCheck(void)
 	else if (SafeEventTimer > POWER_SAFE_DELAY)
 	{
 		SafeEventTimer = 0;
+		DataLogPwrOffSave(0);		// save power-down data before force power off
 		AfeFetForceClose();	
 		Delay1ms(2000);
 		AfeSetPowerMode(2);
@@ -688,6 +689,30 @@ void PowerOffCtrl(void)
 {
     static u16 PowerOffTimer;
     static u8 poweroffsavemark;
+    static u16 unifiedExitTimer;      /* 统一退出去抖计数 */
+    
+    /* 统一退出: 三个上电源(总线通讯/按键/充电枪)都消失, 持续3s去抖后才下电 */
+    if (BatStatus.Bits.KeyOn &&
+        BatStatus.Bits.CanTO &&       /* 总线无数据(通讯超时) */
+        !VLOCK_IN() &&                 /* 按键未按下 */
+        !BatStatus.Bits.ChgPlugin)     /* 充电枪不在位 */
+    {
+        if (++unifiedExitTimer >= (3000/TIMEBASE_LOOP))	/* 3s 去抖 */
+        {
+            unifiedExitTimer = (3000/TIMEBASE_LOOP);
+            BatStatus.Bits.KeyOn = 0;
+            if(!BatStatus.Bits.PowerOff)
+            {
+                BatStatus.Bits.PowerOff = 1;
+                BatStatus.Bits.ShutDown = 1;
+                ShutDownTimer = 100;
+            }
+        }
+    }
+    else
+    {
+        unifiedExitTimer = 0;         /* 任一源恢复, 重新计时 */
+    }
     
     if(ComOverSleepTimer < COMOVER_DELAY)
     {

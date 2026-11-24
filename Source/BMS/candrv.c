@@ -25,9 +25,9 @@ static u8 TimerCan1msFlag,TimerCan10msFlag;
 
 /* CAN2 包间通信波特率参数(1000K, 36MHz时钟: 36M/(2*18)=1M, 采样点77.8%) */
 #define  MT_CAN_RSJW               CAN_RSJW_1tq
-#define  MT_CAN_TBS1               CAN_TBS1_13tq
-#define  MT_CAN_TBS2               CAN_TBS2_4tq
-#define  MT_CAN_PRESCALER          2
+#define  MT_CAN_TBS1               CAN_TBS1_5tq
+#define  MT_CAN_TBS2               CAN_TBS2_3tq
+#define  MT_CAN_PRESCALER          4
 
 /* 调试用：CAN2 持续发送测试帧 (ID=0x0E, 数据 AA BB CC DD EE FF 88 55)，用于验证 CAN2 链路。量产时注释掉。 */
 //#define CAN2_TEST_FRAME
@@ -233,42 +233,45 @@ void DbgDataFrameSend(void)
     CAN_TransmitMessage(CAN2, &TxMsg);
 
     /* Frame 3: ID=0x4F0+addr, MCU OPAMP current raw AD / zero / converted value (for current calibration).
-       Sent every 100ms (10ms*10) to reduce CAN2 mailbox occupation, so 0x1A0 broadcast can still get a free mailbox. */
+       Sent every 100ms (统一由 CanCtrl 的 100ms 节流控制). */
     {
-        static u8 opaDbgCnt = 0;
-        if ((++opaDbgCnt) >= 10)
-        {
-            opaDbgCnt = 0;
-            u16 opa_ad  = AdcData.ADVal[CH_OPAM_CUR];     /* OPAMP current raw AD, 0~4095 */
-            s16 opa_cur = (s16)(BatOpaCurGet() / 10);     /* OPAMP converted current, 10mA/LSB */
-            TxMsg.StdId = 0x4F0u + addr;
-            TxMsg.Data[0] = addr;
-            TxMsg.Data[1] = (u8)(opa_ad & 0xFF);
-            TxMsg.Data[2] = (u8)(opa_ad >> 8);
-            TxMsg.Data[3] = (u8)(ChgCurZero & 0xFF);
-            TxMsg.Data[4] = (u8)(ChgCurZero >> 8);
-            TxMsg.Data[5] = 0x00;                         /* reserved */
-            TxMsg.Data[6] = (u8)(opa_cur & 0xFF);
-            TxMsg.Data[7] = (u8)((opa_cur >> 8) & 0xFF);
-            CAN_TransmitMessage(CAN2, &TxMsg);
-        }
+        u16 opa_ad  = AdcData.ADVal[CH_OPAM_CUR];     /* OPAMP current raw AD, 0~4095 */
+        s16 opa_cur = (s16)(BatOpaCurGet() / 10);     /* OPAMP converted current, 10mA/LSB */
+        TxMsg.StdId = 0x4F0u + addr;
+        TxMsg.Data[0] = addr;
+        TxMsg.Data[1] = (u8)(opa_ad & 0xFF);
+        TxMsg.Data[2] = (u8)(opa_ad >> 8);
+        TxMsg.Data[3] = (u8)(ChgCurZero & 0xFF);
+        TxMsg.Data[4] = (u8)(ChgCurZero >> 8);
+        TxMsg.Data[5] = 0x00;                         /* reserved */
+        TxMsg.Data[6] = (u8)(opa_cur & 0xFF);
+        TxMsg.Data[7] = (u8)((opa_cur >> 8) & 0xFF);
+        CAN_TransmitMessage(CAN2, &TxMsg);
     }
 }
 #endif
 
 void CanCtrl(void)
 {
+    static u8 canDbg10msCnt = 0;
+
     if(TimerCan10msFlag)
     {
         TimerCan10msFlag = 0;
 
+        /* 测试代码统一 100ms 周期发送 (10ms*10)，减少 CAN2 邮箱占用 */
+        if (++canDbg10msCnt >= 10)
+        {
+            canDbg10msCnt = 0;
+
 #ifdef CAN2_TEST_FRAME
-        Can2TestFrameSend();
+            Can2TestFrameSend();
 #endif
 
 #ifdef CAN2_DBG_DATA_FRAME
-        DbgDataFrameSend();
+            DbgDataFrameSend();
 #endif
+        }
 
 		if(BatStatus.Bits.PowerOff == 1) //关机不处理发送CAN数据
 			return;

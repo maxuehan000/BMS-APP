@@ -45,30 +45,34 @@ static void* queue_memcpy(void* dest, const void* src, int n)
 int queue_push_front(queue queue, void* data)
 {
     if (!queue) return 0;
-    if (queue->size == queue->capacity) return 0;
+    __disable_irq();
+    if (queue->size == queue->capacity) { __enable_irq(); return 0; }
     queue->head = (queue->head + queue->capacity - 1) % queue->capacity;
     if (data) queue_memcpy(at(queue->head), data, queue->dsize);
     queue->size++;
+    __enable_irq();
     return 1;
 }
 
 int queue_push_back(queue queue, void* data)
 {
     if (!queue) return 0;
-    if (queue->size == queue->capacity) return 0;
+    __disable_irq();
+    if (queue->size == queue->capacity) { __enable_irq(); return 0; }
     if (data) queue_memcpy(at(queue->tail), data, queue->dsize);
     queue->tail = (queue->tail + 1) % queue->capacity;
     queue->size++;
+    __enable_irq();
     return 1;
 }
 
 int queue_pop_front(queue queue, void* data)
 {
     if (!queue) return 0;
-    if (queue->size == 0) return 0;
+    __disable_irq();
+    if (queue->size == 0) { __enable_irq(); return 0; }
     if (data) queue_memcpy(data, at(queue->head), queue->dsize);
     queue->head = (queue->head + 1) % queue->capacity;
-    __disable_irq();
     queue->size--;
     __enable_irq();
     return 1;
@@ -77,10 +81,12 @@ int queue_pop_front(queue queue, void* data)
 int queue_pop_back(queue queue, void* data)
 {
     if (!queue) return 0;
-    if (queue->size == 0) return 0;
+    __disable_irq();
+    if (queue->size == 0) { __enable_irq(); return 0; }
     queue->tail = (queue->tail + queue->capacity - 1) % queue->capacity;
     if (data) queue_memcpy(data, at(queue->tail), queue->dsize);
     queue->size--;
+    __enable_irq();
     return 1;
 }
 

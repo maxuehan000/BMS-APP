@@ -22,6 +22,7 @@
 #include "dataflash.h"
 #include "soc.h"
 #include "Key.h"
+#include "RGB.h"
 
 
 #define LED1_ON		0x01
@@ -472,8 +473,9 @@ void LedCtrl(void)
     {
     	return;
     }
-    
-    
+
+    RGBPwmUp();
+
 #if 0
     if(IS_FACTORY_TEST_MODE())                                      // 生产测试模式,特殊指示
     {

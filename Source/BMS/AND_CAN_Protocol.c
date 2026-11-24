@@ -25,7 +25,7 @@
 #define SL_CAN_ECU_ID3 					0x1E0		/*参见通讯协议定义*/ 
 
 /* V1.1 充电器通讯(0x1A3/0x1B3) */
-#define CHG_REQ_CUR_10MA      1400              /* BMS请求最大充电电流 14A, 单位10mA */
+#define CHG_REQ_CUR_10MA      5000              /* BMS请求最大充电电流 14A, 单位10mA */
 static u8 ChgType = 0x00;                      /* 充电器类型 0x00无 0x01普通6A 0x02快充27A 0x03充电机50A 0x5A故障 */
 static u16 ChgTypeTimer = 0;                    /* charger comm timeout counter (200ms tick) */
 
@@ -155,6 +155,7 @@ typedef struct
 	volatile u8 TxPeriodTimer[6];
 	u16 BroadCaseTimer;
 	u16 HeartBeatTimer;
+	u16 DetInWaitTimer;			/* 唤醒后在位检测等待计时(10ms节拍) */
 	u8  WarnCode;
 	u8  ProtCode;
 	u8  ErroCode;
@@ -302,6 +303,11 @@ void AndCanTimerCallBack(u8 ticks)
 	if (AndCanInfo.HeartBeatTimer)
 	{
 		AndCanInfo.HeartBeatTimer--;
+	}
+	if (AndCanInfo.DetInWaitTimer)
+	{
+		AndCanInfo.DetInWaitTimer--;
+		SleepOrPowerOffPause();		/* 在位检测(3s)期间持续暂停休眠/关机, 保证唤醒后5s内不进入休眠 */
 	}
 }
 
@@ -715,7 +721,7 @@ void SL_CanChgMsgTransmit(void)
 	{
 		case 0x01:	data16 = 600;	break;	// 普通充电器 6A
 		case 0x02:	data16 = 2700;	break;	// 快充充电器 27A
-		case 0x03:	data16 = 3000;	break;	// 充电机 50A(默认30A)
+		case 0x03:	data16 = 5000;	break;	// 充电机 50A(默认30A)
 		default:	data16 = 0;		break;
 	}
 	if(data16 > CHG_REQ_CUR_10MA)
@@ -737,6 +743,16 @@ void SlCanBmsReceiveProcess(void)
 	u8 cmd = 0;
 	u8 MyId1 = 0;
 	u8 MyId2 = 0;
+	
+	/* 任意收到的报文都视为总线有数据: 刷新通讯超时并按按键方式上电激活 */
+	BatStatus.Bits.CanTO = 0;
+	CanToTimer = 0;
+	BatStatus.Bits.PowerOff = 0;		// 退出关机
+	BatStatus.Bits.KeyOn   = 1;		// 上电激活
+	BatStatus.Bits.Active  = 1;		// 激活标识(与按键一致)
+	BatStatus.Bits.Sleep   = 0;		// 退出休眠
+	SleepOrPowerOffPause();			// 暂停休眠/关机倒计时
+	AndCanInfo.DetInWaitTimer = 500;	// 唤醒后等待在位检测5s(500*10ms)
 	
 	if(SlCanRxMsgNow.StdId == 0x1c3)
 	{
@@ -765,18 +781,6 @@ void SlCanBmsReceiveProcess(void)
 			//	BatStatus.Bytes.InputState = 0;
 			//	BatStatus.Bytes.BmsState = 0;
 				  SetDisResetState();
-			}
-		}
-		
-		if(AndCanRxMsgNow.Data[0] == 3)
-		{
-			if(AndCanRxMsgNow.Data[1] == 0x1) //充电器接入
-			{
-				Ecu_ChgPlugin = 1; 
-                BatStatus.Bits.KeyOn = 1;			// -->强制设置上电激活标识
-			}else
-			{
-				Ecu_ChgPlugin = 0; 
 			}
 		}
 		
@@ -941,6 +945,7 @@ void AndCanReceiveProcess(void)
 	}
 	
 	ComOverSleepTimer = 0;
+	EnterSleepTimer = 0;				/* CAN1收到报文即重置休眠倒计时, 有通讯不休眠 */
 	BatStatus.Bits.CanAlone = 0;
 	MultiCanHold();   /* 主板(CAN1)有通讯，维持并包通讯，防止超时停发 */
 	
@@ -1008,8 +1013,8 @@ void AndCanTransmitProcess(void)
 				}
 			}
 
-			/* 充电器接入且非故障, 由地址最小的电池包回复0x1B3 */
-			if((ChgType != 0x00) && (ChgType != 0x5A) && (MultiCanAddr() == 1))
+			/* 充电器接入且非故障: 除本包外无其他电池包(未并包)时本包回复; CAN2并包正常时由地址最小的包回复 */
+			if((ChgType != 0x00) && (ChgType != 0x5A) && ((ReadMtOkMark() != 0x5b) || (MultiCanAddr() == 1)))
 			{
 				SL_CanChgMsgTransmit();
 			}
@@ -1106,15 +1111,15 @@ void AndCanCtrl(void)
 		return;
 	TimerAndCanFlag = 0;
 
+	AndCanProcess();
+
+	AndCanTransmitProcess();		// 先排空发送队列(含关机应答ACK01), 再判断关机
+
 	if(BatStatus.Bits.PowerOff == 1) //关机不处理发送CAN数据
 	{
 		CanToTimer = 0;
 		return;
 	}
-
-	AndCanProcess();
-
-	AndCanTransmitProcess();
 
   	SlCanTimeOut();
 

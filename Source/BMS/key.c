@@ -131,6 +131,7 @@ u8 KeyScan(void)
 	uint8_t keyBits = 0;
 	static uint16_t pressCount = 0;
 	static uint16_t releaseCount = 0;
+	static uint8_t  keyPressed = 0;				// 是否检测到过按键按下(A版PA11悬空时防误判KEY_OFF)
 //	static uint16_t keyCount = 0;
 //	static uint8_t confirmCount = 0;
 //	static uint8_t  firstKeyOn =0;
@@ -147,6 +148,7 @@ u8 KeyScan(void)
 	else
 	{
 		releaseCount = 0;
+		keyPressed = 1;							// 检测到按键按下
 		if(pressCount < KEY_ON_DELAY)
 		{
 			pressCount += 1;
@@ -155,7 +157,13 @@ u8 KeyScan(void)
 
 	if(releaseCount == KEY_OFF_DELAY)			// 3S
 	{
-		result = KEY_OFF;
+		// 未开机(上电默认3秒关机) 或 按键开机后松开3秒, 才判关机;
+		// CAN开机(KeyOn=1但keyPressed=0)时不因PA11悬空而误关机, 等待在位检测
+		if(!BatStatus.Bits.KeyOn || keyPressed)
+		{
+			result = KEY_OFF;
+			keyPressed = 0;
+		}
 //		if(confirmCount != 0)
 //		{
 //		    if(keyCount < KEY_SECOND_DELAY)		// <3s
@@ -392,12 +400,17 @@ void KeyCheck(void)
 	{
 		if(reqPowerOffFlag)
 		{
-			BatStatus.Bits.KeyOn = 0;
-			if(!BatStatus.Bits.PowerOff)
+			/* 上电默认(未开机KeyOn=0)3秒关机直接执行;
+			   按键开机后松开(KeyOn=1)不在此下电, 交给 PowerOffCtrl 统一退出(总线无/按键无/充电枪无) */
+			if(!BatStatus.Bits.KeyOn)
 			{
-				BatStatus.Bits.PowerOff = 1;
-				BatStatus.Bits.ShutDown = 1;  
-				ShutDownTimer = 100;
+				BatStatus.Bits.KeyOn = 0;
+				if(!BatStatus.Bits.PowerOff)
+				{
+					BatStatus.Bits.PowerOff = 1;
+					BatStatus.Bits.ShutDown = 1;  
+					ShutDownTimer = 100;
+				}
 			}
 		}
 	}

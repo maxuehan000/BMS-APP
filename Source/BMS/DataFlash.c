@@ -35,6 +35,10 @@ static u32 CrcCalc(u8 *pCrcBuf, u16 Size)
 	return crc;
 }
 
+/* CRC covers all bytes before the Crc field. Use the Crc field offset
+   (not sizeof-4) so the checksum stays correct if the struct changes. */
+#define AT_ONCE_SAVE_CRC_LEN	((u16)((u8 *)&DataFlashAtOnceSave.Crc - (u8 *)&DataFlashAtOnceSave))
+
 /*****************************************************************************
  函 数 名  : AtOnceSaveDataWrite
  功能描述  : 立即保存数据的写入
@@ -44,7 +48,7 @@ static u32 CrcCalc(u8 *pCrcBuf, u16 Size)
 void AtOnceSaveDataWrite(void)
 {
 #ifdef DATA_CRC_VERIFY
-	DataFlashAtOnceSave.Crc = CrcCalc((u8 *)&DataFlashAtOnceSave, sizeof(DataFlashAtOnceSave)-4);
+	DataFlashAtOnceSave.Crc = CrcCalc((u8 *)&DataFlashAtOnceSave, AT_ONCE_SAVE_CRC_LEN);
 #endif
 	HwDataUnlock();
 	HwDataPageWrite(AT_ONCE_SAVE_ADDR, (u32 *)&DataFlashAtOnceSave,	sizeof(DataFlashAtOnceSave)/4); //调用此代码必须保证地址范围在一个page内
@@ -60,9 +64,9 @@ void AtOnceSaveDataRead(void)
 {
 	HwDataRead(AT_ONCE_SAVE_ADDR, (u32 *)&DataFlashAtOnceSave, sizeof(DataFlashAtOnceSave)/4);
 #ifdef DATA_CRC_VERIFY
-//	if (DataFlashAtOnceSave.Crc != CrcCalc((u8 *)&DataFlashAtOnceSave, sizeof(DataFlashAtOnceSave)-4))
+	if (DataFlashAtOnceSave.Crc != CrcCalc((u8 *)&DataFlashAtOnceSave, AT_ONCE_SAVE_CRC_LEN))
 	{
-		// do none for AtOnceSaveData
+		memset((u8 *)&DataFlashAtOnceSave, 0, sizeof(DataFlashAtOnceSave));
 	}
 #endif
 

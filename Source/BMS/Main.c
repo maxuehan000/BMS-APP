@@ -133,8 +133,10 @@ void TaskTickUpdate(void)
 	BatOpaCurUpdate();
 #endif	
 
+	__disable_irq();
 	TickCnt = SysTickTimer;
 	SysTickTimer -= TickCnt;
+	__enable_irq();
 	TaskTick1ms += TickCnt;
 
 #ifdef SOC_SUPPORT
