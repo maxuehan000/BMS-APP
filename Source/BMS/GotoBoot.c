@@ -29,9 +29,6 @@
 
 #define FLASH_BOOT_WORD		0xAA55F813
 
-// 对应boot的地址
-#define PAGE_SIZE 			1024*2
-#define BOOT_MARK_ADDR		(FLASH_BASE_ADDR + 1024*(128-2))    // set as last page at 126K to save the mark
 
 static uint8_t XRAM bootBuf[24];
 static uint8_t XRAM bootRxCount = 0;
@@ -233,30 +230,6 @@ void BootJudge(void)
 }
 
 
-/*******************************************************************************
- ** @ function name : Bootload_WriteUpgradeMark
- ** @ Description   : boot标识更新
- ** @ Input param   : uint8_t mark  
- ** @ Return Value  : 
-*******************************************************************************/
-void Bootload_WriteUpgradeMark(void)
-{
-    uint32_t boot_info[PAGE_SIZE/4];
-    
-    /* 为了尽量不改动标准库代码，把中断向量表重定义放这里了,中断偏移16K(boot程序空间16K) */
-//	SCB->VTOR = FLASH_BASE|0x2000;
-
-    // 读取存储boot页的信息
-	HwDataReadRandom((uint32_t)BOOT_MARK_ADDR, (u32*)boot_info, PAGE_SIZE/4);
-
-	if(boot_info[0] == FLASH_BOOT_WORD)
-	{
-		boot_info[0] = 0xffffffff;
-		HwDataUnlock();
-		HwDataPageWriteRandom(BOOT_MARK_ADDR, boot_info, PAGE_SIZE/4);
-		HwDataLock();
-	}
-}
 
 
 

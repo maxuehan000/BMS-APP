@@ -11,6 +11,5 @@ extern void BootLoaderActive(void);
 extern void BootGoto(void);
 extern void BootJudge(void);
 extern void BootReceive(uint8_t rxData);
-extern void Bootload_WriteUpgradeMark(void);
 
 #endif /* __GOTOBOOT_H__ */

@@ -27,7 +27,7 @@
 
 #define DATAFLASH_BASE_ADDR		(0)							// 预留程序空间最后2K
 #define AT_ONCE_SAVE_ADDR		(DATAFLASH_BASE_ADDR+0)	// 立即保存的数据首址
-#define POWER_DOWN_SAVE_ADDR	(DATAFLASH_BASE_ADDR+FLASH_PAGE_SIZE*2)	// 掉电时保存的数据首址，与boot BOOT_MARK_ADDR(0x0807F000)对齐
+#define POWER_DOWN_SAVE_ADDR	(DATAFLASH_BASE_ADDR+FLASH_PAGE_SIZE*2)	// Boot 标识与掉电数据同存本页（实际地址 0x0807F000）
 
 
 #if defined ( __CC_ARM   )
@@ -61,6 +61,7 @@ typedef enum
 typedef struct
 {
 	u16 VPackKi;				/* Pout+电压校准K	*/
+	u16 VTotalKi;				/* 电芯总电压校准K	*/
 #ifndef AFE_MODEULE
 	u16 BAT_K[CELL_NUM];		// 电压校准系数
 #endif
@@ -151,6 +152,7 @@ extern XRAM StrDataFlashPowerDownSave DataFlashPowerDownSave;    //掉电时保�
 #define DATA_CUR_K_DSGM			DataFlashAtOnceSave.Current_K[K_DSGM_CUR]
 #endif
 #define DATA_VOL_K_PACK     DataFlashAtOnceSave.VPackKi
+#define DATA_VOL_K_TOTAL    DataFlashAtOnceSave.VTotalKi
 
 void AtOnceSaveDataWrite(void);
 void AtOnceSaveDataRead(void);

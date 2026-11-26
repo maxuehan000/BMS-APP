@@ -95,6 +95,7 @@
 #define COMM_CALIB_DIS_CURRENT          0x03
 #define COMM_CALIB_ZERO_CURRENT         0x06
 #define COMM_CALIB_CHARGER_VOL			0x07
+#define COMM_CAN_LOOP_TEST              0x09                // CAN1/CAN2 环回自检
 #define COMM_K_TOTAL_VOL                0x10                // 读取电芯总电压校准K值
 #define COMM_K_CELL_VOL                 0x11                // 读取各节电芯电压校准K值
 #define COMM_K_CHG_CURRENT              0x12                // 读取充电电流校准K值
@@ -119,5 +120,10 @@
 
 extern void BwCanBmsReceiveProcess(CanRxMessage RxMsg);
 extern void BwCanBmsRegister(queue TxQueue);
+
+void CanLoopTestStart(void);
+void CanLoopTestPoll(void);
+u8   CanLoopTestCan1Rx(CanRxMessage *RxMsg);
+u8   CanLoopTestCan2Rx(CanRxMessage *RxMsg);
 
 #endif

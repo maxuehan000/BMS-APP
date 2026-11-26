@@ -944,6 +944,11 @@ void AndCanReceiveProcess(void)
 		return;			// no data in queue
 	}
 	
+	if (CanLoopTestCan1Rx(&AndCanRxMsgNow))   // CAN1/CAN2 环回测试帧拦截
+	{
+		return;
+	}
+	
 	ComOverSleepTimer = 0;
 	EnterSleepTimer = 0;				/* CAN1收到报文即重置休眠倒计时, 有通讯不休眠 */
 	BatStatus.Bits.CanAlone = 0;

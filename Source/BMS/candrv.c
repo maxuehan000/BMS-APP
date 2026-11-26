@@ -23,9 +23,9 @@
 
 static u8 TimerCan1msFlag,TimerCan10msFlag;
 
-/* CAN2 包间通信波特率参数(1000K, 36MHz时钟: 36M/(2*18)=1M, 采样点77.8%) */
+/* CAN2 包间通信波特率参数(500K, 36MHz时钟: 36M/(4*18)=500K, 与 CAN1 保持一致) */
 #define  MT_CAN_RSJW               CAN_RSJW_1tq
-#define  MT_CAN_TBS1               CAN_TBS1_5tq
+#define  MT_CAN_TBS1               CAN_TBS1_14tq
 #define  MT_CAN_TBS2               CAN_TBS2_3tq
 #define  MT_CAN_PRESCALER          4
 
@@ -109,6 +109,10 @@ void MtCanReceiveProcess(void)
     CanRxMessage RxMsg;
 
     if (0 == queue_pop_front(MtRxQueue, &RxMsg))
+    {
+        return;
+    }
+    if (CanLoopTestCan2Rx(&RxMsg))   // CAN1/CAN2 环回测试帧拦截
     {
         return;
     }
@@ -277,6 +281,7 @@ void CanCtrl(void)
 			return;
 				
         MtCanReceiveProcess();
+        CanLoopTestPoll();
         MTCanCtrl();
         MtCanTransmitProcess();
     }

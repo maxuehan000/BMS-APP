@@ -837,9 +837,22 @@ static void FuncCalib(void)
         // 电芯总压校准 (协议 71 00 xx xx xx xx -> 71 00 00/01)
         case COMM_CALIB_TOTAL_VOL:
         {
-            // 总压校准已屏蔽（电压校准关闭），直接回失败
-            CalibFlag = 0;
-            TxMsgNow.Data[2] = BW_ACK_FAIL;
+            if (IS_FACTORY_TEST_MODE())
+            {
+                CalibTotalVol((u8 *)(&RxMsgNow.Data[2]));
+            }
+            else
+            {
+                CalibFlag = 0;
+            }
+            if (CalibFlag == 1)  
+            {
+                TxMsgNow.Data[2] = BW_ACK_OK;
+            }
+            else
+            {
+                TxMsgNow.Data[2] = BW_ACK_FAIL;
+            }
             TxMsgNow.DLC = 3;
             queue_push_back(BwTxQueue, &TxMsgNow);
         }
@@ -935,6 +948,22 @@ static void FuncCalib(void)
         case COMM_CALIB_CHARGER_VOL:
         {
         //	CalibChargerVol((u8 *)(&UartBuf[6]));
+        }
+        break;
+
+        // CAN1/CAN2 环回自检 (协议 71 09 -> 71 09 00/01)
+        case COMM_CAN_LOOP_TEST:
+        {
+            if (IS_FACTORY_TEST_MODE())
+            {
+                CanLoopTestStart();     // 异步执行，ACK 由 CanLoopTestPoll 完成后回复
+            }
+            else
+            {
+                TxMsgNow.Data[2] = BW_ACK_FAIL;
+                TxMsgNow.DLC = 3;
+                queue_push_back(BwTxQueue, &TxMsgNow);
+            }
         }
         break;
 
@@ -1095,5 +1124,141 @@ void BwCanBmsReceiveProcess(CanRxMessage RxMsg)
         default:
             break;
     }
+}
+
+/* ==================== CAN1/CAN2 环回自检 (产测) ==================== */
+/* 产测时将 CAN1 与 CAN2 短接, 下发 71 09 后依次验证:
+ *   1) CAN1 发测试帧 -> CAN2 收到
+ *   2) CAN2 发测试帧 -> CAN1 收到
+ * 两步均通过才回复 71 09 00, 否则回复 71 09 01 */
+
+#define CAN_LOOP_ID_1TO2        0x2A0u   /* CAN1->CAN2 帧 ID (CAN2 过滤器已接收 0x2A0) */
+#define CAN_LOOP_ID_2TO1        0x2B0u   /* CAN2->CAN1 帧 ID (CAN1 不过滤全收) */
+#define CAN_LOOP_TIMEOUT_CNT    50       /* 超时计数 50 x 10ms = 500ms */
+
+static const u8 CanLoopData1to2[8] = {0xA1, 0xB2, 0xC3, 0xD4, 0xE5, 0xF6, 0x07, 0x18};
+static const u8 CanLoopData2to1[8] = {0xB2, 0xA1, 0x4D, 0x5E, 0x6F, 0x70, 0x81, 0x92};
+
+typedef enum
+{
+    CAN_LOOP_IDLE = 0,
+    CAN_LOOP_WAIT_CAN2,     /* 已发 CAN1->CAN2, 等待 CAN2 收到 */
+    CAN_LOOP_WAIT_CAN1,     /* 已发 CAN2->CAN1, 等待 CAN1 收到 */
+} CanLoopStateE;
+
+static CanLoopStateE CanLoopState = CAN_LOOP_IDLE;
+static u8  CanLoopCan2Ok = 0;
+static u8  CanLoopCan1Ok = 0;
+static u16 CanLoopTimer = 0;
+
+static void CanLoopReply(u8 ack)
+{
+    TxMsgNow.Data[2] = ack;
+    TxMsgNow.DLC = 3;
+    queue_push_back(BwTxQueue, &TxMsgNow);
+}
+
+static void CanLoopSend1to2(void)
+{
+    CanTxMessage TxMsg;
+
+    TxMsg.StdId = CAN_LOOP_ID_1TO2;
+    TxMsg.ExtId = 0;
+    TxMsg.IDE   = CAN_ID_STD;
+    TxMsg.RTR   = CAN_RTRQ_DATA;
+    TxMsg.DLC   = 8;
+    memcpy(TxMsg.Data, CanLoopData1to2, 8);
+    CAN_TransmitMessage(CAN1, &TxMsg);
+}
+
+static void CanLoopSend2to1(void)
+{
+    CanTxMessage TxMsg;
+
+    TxMsg.StdId = CAN_LOOP_ID_2TO1;
+    TxMsg.ExtId = 0;
+    TxMsg.IDE   = CAN_ID_STD;
+    TxMsg.RTR   = CAN_RTRQ_DATA;
+    TxMsg.DLC   = 8;
+    memcpy(TxMsg.Data, CanLoopData2to1, 8);
+    CAN_TransmitMessage(CAN2, &TxMsg);
+}
+
+void CanLoopTestStart(void)
+{
+    CanLoopCan2Ok = 0;
+    CanLoopCan1Ok = 0;
+    CanLoopSend1to2();                      /* 第一步: CAN1 发测试帧给短接的 CAN2 */
+    CanLoopState = CAN_LOOP_WAIT_CAN2;
+    CanLoopTimer = CAN_LOOP_TIMEOUT_CNT;
+}
+
+void CanLoopTestPoll(void)
+{
+    switch (CanLoopState)
+    {
+        case CAN_LOOP_WAIT_CAN2:
+            if (CanLoopCan2Ok == 1)
+            {
+                CanLoopCan2Ok = 0;
+                CanLoopSend2to1();          /* 第二步: CAN2 反向发测试帧给 CAN1 */
+                CanLoopState = CAN_LOOP_WAIT_CAN1;
+                CanLoopTimer = CAN_LOOP_TIMEOUT_CNT;
+            }
+            else if (CanLoopTimer > 0)
+            {
+                CanLoopTimer--;
+                if (CanLoopTimer == 0)
+                {
+                    CanLoopState = CAN_LOOP_IDLE;
+                    CanLoopReply(BW_ACK_FAIL);
+                }
+            }
+            break;
+
+        case CAN_LOOP_WAIT_CAN1:
+            if (CanLoopCan1Ok == 1)
+            {
+                CanLoopState = CAN_LOOP_IDLE;
+                CanLoopReply(BW_ACK_OK);
+            }
+            else if (CanLoopTimer > 0)
+            {
+                CanLoopTimer--;
+                if (CanLoopTimer == 0)
+                {
+                    CanLoopState = CAN_LOOP_IDLE;
+                    CanLoopReply(BW_ACK_FAIL);
+                }
+            }
+            break;
+
+        default:
+            break;
+    }
+}
+
+u8 CanLoopTestCan1Rx(CanRxMessage *RxMsg)
+{
+    /* CAN1 收到 CAN2 反向发来的环回帧 */
+    if ((RxMsg->StdId == CAN_LOOP_ID_2TO1) && (RxMsg->DLC == 8) &&
+        (0 == memcmp(RxMsg->Data, CanLoopData2to1, 8)))
+    {
+        CanLoopCan1Ok = 1;
+        return 1;
+    }
+    return 0;
+}
+
+u8 CanLoopTestCan2Rx(CanRxMessage *RxMsg)
+{
+    /* CAN2 收到 CAN1 发来的环回帧 */
+    if ((RxMsg->StdId == CAN_LOOP_ID_1TO2) && (RxMsg->DLC == 8) &&
+        (0 == memcmp(RxMsg->Data, CanLoopData1to2, 8)))
+    {
+        CanLoopCan2Ok = 1;
+        return 1;
+    }
+    return 0;
 }
 

@@ -41,6 +41,7 @@
 MainDef u8 CalibFlag;
 
 extern u8 CalibPackVol(u8 *uartbuf);
+extern void CalibTotalVol(u8 *uartbuf);
 extern void CalibZeroCurRun(s32 cur);                //在采样电流处调用，用于0电流求平均
 extern void CalibZeroCurrent(void); 
 extern void CalibDsgCur(u8 *uartbuf);

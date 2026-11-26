@@ -37,29 +37,34 @@ u8 CalibPackVol(u8 *uartbuf)
 {
 //	u8 ret;
 //	u16 ad_data = 0;
-		u32 vol_cal, vol_ad, vol_diff;
+		s32 vol_cal, vol_ad, vol_diff;
 	
 //		vol_cal = ((u32)uartbuf[0]<<24);
 //		vol_cal += ((u32)uartbuf[1]<<16);
 //		vol_cal += ((u32)uartbuf[2]<<8);
 //		vol_cal += uartbuf[3];
 
-		vol_cal = BatData.VolTotal;
+		vol_cal = (s32)BatData.VolTotal;   // 标准值：总压显示值(mV)
 	
-		vol_ad = BatData.VolPack;
+		vol_ad  = qcgChip.vpack;    // 待校准：pack压原始采样值(mV)
+
+		if (vol_cal <= 0 || vol_ad <= 0)   // 防止除零/异常
+		{
+			return 0;
+		}
 				
 
 		if(vol_cal >= vol_ad)
 		{
-			vol_diff = (u32)(vol_cal - vol_ad);
+			vol_diff = vol_cal - vol_ad;
 		}
 		else
 		{
-			vol_diff = (u32)(vol_ad - vol_cal);
+			vol_diff = vol_ad - vol_cal;
 		} 
 		
 
-		if(vol_diff > (u32)2000)
+		if(vol_diff > 2000)
 		{
 			return 0;
 		}
@@ -83,6 +88,40 @@ u8 CalibPackVol(u8 *uartbuf)
 *****************************************************************************/
 void CalibBat(void)
 {
+}
+
+/*****************************************************************************
+ 函 数 名  : CalibTotalVol
+ 功能描述  : 上位机下发真实总电压(mV)，由MCU进行电芯总电压校准，确定校准K值
+ 输入参数  : uartbuf 4字节真实总电压(mV，大端)
+ 返 回 值  : 
+*****************************************************************************/
+void CalibTotalVol(u8 *uartbuf)
+{
+    u32 vol_cal;
+
+    CalibFlag = 1;
+
+    vol_cal = ((u32)uartbuf[0]<<24);
+    vol_cal += ((u32)uartbuf[1]<<16);
+    vol_cal += ((u32)uartbuf[2]<<8);
+    vol_cal += (u32)uartbuf[3];
+
+    if (qcgChip.vbat <= 0)                          // 防止除零（AFE未采样到总压原始值）
+    {
+        CalibFlag = 0;
+        return;
+    }
+
+    DATA_VOL_K_TOTAL = (u16)(((u32)vol_cal * VOL_K_DEFAULT) / (u32)qcgChip.vbat);
+
+    if (DATA_VOL_K_TOTAL < VOL_K_MIN || DATA_VOL_K_TOTAL > VOL_K_MAX)
+    {
+        CalibFlag = 0;
+        DATA_VOL_K_TOTAL = VOL_K_DEFAULT;
+    }
+
+    AtOnceSaveDataWrite();
 }
 
 s16 ZeroCur;
@@ -215,6 +254,12 @@ void CalibInit(void)
     if (DATA_VOL_K_PACK<VOL_K_MIN || DATA_VOL_K_PACK>VOL_K_MAX)
     {
         DATA_VOL_K_PACK = VOL_K_DEFAULT;
+        WriteFlash = 1;
+    }
+
+    if (DATA_VOL_K_TOTAL<VOL_K_MIN || DATA_VOL_K_TOTAL>VOL_K_MAX)
+    {
+        DATA_VOL_K_TOTAL = VOL_K_DEFAULT;
         WriteFlash = 1;
     }
 

@@ -231,7 +231,6 @@ here after stack initialization.
 ******************************************************************************/
 int main(void)
 {
-	Bootload_WriteUpgradeMark();					// 清Boot标识Flag
     HwIntDisable();                                 // 关中断
     HwMcuInit();                                    // 硬件初始化
 	Delay1ms(22);									// 系统延时,OZ需要map操作推荐20ms后访问

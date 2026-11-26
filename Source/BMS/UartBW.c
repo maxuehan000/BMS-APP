@@ -972,6 +972,22 @@ void FuncCalib(u8 RW_Flag)
 
     switch(UartBuf[4])
     {
+        // 电芯总电压校准 (协议 71 00 xx xx xx xx -> 71 00 00/01)
+        case COMM_CALIB_TOTAL_VOL:
+        {
+            if (IS_FACTORY_TEST_MODE())
+            {
+                CalibTotalVol((u8 *)(&UartBuf[6]));
+            }
+            else
+            {
+                CalibFlag = 0;
+            }
+            UartBuf[5] = 1;                                         // 回复数据1个DATA
+            UartBuf[6] = CalibFlag;
+        }
+        break;
+
     #ifndef AFE_MODEULE
         case COMM_CALIB_CELL_VOL:
         {        	
