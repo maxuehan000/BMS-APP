@@ -151,7 +151,7 @@ void BmsMosCheck(void)
 		return;
 	}
 
-	if(SleepOnMark == 0x5a)
+	if(SleepOnMark == 0x5a)	// 0x5A=并包休眠唤醒标记
 	{
 		if(BatStatus.Bits.Dis && BatStatus.Bits.Dmos)
 		{

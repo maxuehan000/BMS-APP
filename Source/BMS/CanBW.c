@@ -492,10 +492,10 @@ static void FuncNtc(void)
 	
 		case COMM_PCM_NTC_K:
 		{            
-            TxMsgNow.Data[2] = (u8)(BatNtcTemp[0]/10-(273-50));
-            TxMsgNow.Data[3] = (u8)(BatNtcTemp[1]/10-(273-50));
-			TxMsgNow.Data[4] = (u8)(BatNtcTemp[2]/10-(273-50));
-        //	TxMsgNow.Data[5] = (u8)(BatNtcTemp[3]/10-(273-50));
+            TxMsgNow.Data[2] = (u8)(BatNtcTemp[0]/10-(273-50) /* 0.1K→℃(273-50=223) */);
+            TxMsgNow.Data[3] = (u8)(BatNtcTemp[1]/10-(273-50) /* 0.1K→℃(273-50=223) */);
+			TxMsgNow.Data[4] = (u8)(BatNtcTemp[2]/10-(273-50) /* 0.1K→℃(273-50=223) */);
+        //	TxMsgNow.Data[5] = (u8)(BatNtcTemp[3]/10-(273-50) /* 0.1K→℃(273-50=223) */);
             TxMsgNow.DLC = 5;
             queue_push_back(BwTxQueue, &TxMsgNow);
         }
@@ -503,8 +503,8 @@ static void FuncNtc(void)
 
 		case COMM_MOS_NTC_K:
 		{            
-            TxMsgNow.Data[2] = (u8)(MosNtcTemp[0]/10-(273-50));
-            TxMsgNow.Data[3] = (u8)(MosNtcTemp[1]/10-(273-50));
+            TxMsgNow.Data[2] = (u8)(MosNtcTemp[0]/10-(273-50) /* 0.1K→℃(273-50=223) */);
+            TxMsgNow.Data[3] = (u8)(MosNtcTemp[1]/10-(273-50) /* 0.1K→℃(273-50=223) */);
             TxMsgNow.DLC = 4;
             queue_push_back(BwTxQueue, &TxMsgNow);
         }
@@ -733,7 +733,7 @@ static void FuncCtrl(void)
         	{
         		if (RxMsgNow.Data[4] > 0)
         		{
-        			PowerShutDownTimerSet((u16)RxMsgNow.Data[4]*10);
+        			PowerShutDownTimerSet((u16)RxMsgNow.Data[4]*10);  // ×10 换算为10ms节拍
         		}
         		else
         		{

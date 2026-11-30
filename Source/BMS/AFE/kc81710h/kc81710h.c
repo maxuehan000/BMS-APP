@@ -303,9 +303,9 @@ uint8_t i2c_read_cmd(uint8_t addr, uint8_t cmd, uint16_t *buf)
 
 	if (pec_cal[0] != bdata_buf_read[2])
 	{
-		bdata_buf[3] ^= 0x80;
+		bdata_buf[3] ^= 0x80; // 翻转MSB重算PEC(兼容读回位翻转)
 		pec_cal[1] = crc8_calc(bdata_buf, 5);
-		bdata_buf[3] ^= 0x80;
+		bdata_buf[3] ^= 0x80; // 翻转MSB重算PEC(兼容读回位翻转)
 		if (pec_cal[1] != bdata_buf_read[2])
 		{
 #if DETAIL
@@ -481,13 +481,13 @@ uint8_t crc8_calc(uint8_t *pdata, uint16_t n)
             if ((crc & 0x80) != 0)
             {
                 crc <<= 1;
-                crc ^= 0x07;
+                crc ^= 0x07; // 0x07 CRC8多项式
             }
             else
                 crc <<= 1;
 
             if ((crcdata & j) != 0)
-                crc ^= 0x07;
+                crc ^= 0x07; // 0x07 CRC8多项式 // 0x07 CRC8多项式
         }
     }
 
@@ -718,7 +718,7 @@ u8 ZeroClib(u8 markupdate)
 	if (ret) return ret;
 	temp2 = ~temp2;
 	
-	temp = 0x1ff&DataFlashAtOnceSave.AfeMCBias;
+	temp = 0x1ff&DataFlashAtOnceSave.AfeMCBias;	// 0x1ff 低9位(MC偏移)
 	if(markupdate!=0)
 	{
 		temp += temp2;
@@ -1144,8 +1144,8 @@ uint8_t kc81710h_read_current(int32_t *ma)
 	ret = kc81710h_read_word(KC81710H_I2C_ADDR, KC81710H_OP_CH_CRRT_ADC2L, (uint16_t *)&tmp1);
 	if (ret) return ret;
 
-	tmp1 &= 0x0003;
-	tmp32 = (uint32_t)tmp << 2 | tmp1;
+	tmp1 &= 0x0003;						// 0x0003 低2位
+	tmp32 = (uint32_t)tmp << 2 | tmp1;	// 高16位<<2 拼低2位成22位电流
 	itmp32 = kc81710h_S24toS32(tmp32);
 
 	*ma = kc81710h_current_ma_cal(itmp32, RSENSE);
@@ -1233,7 +1233,7 @@ uint8_t kc81710h_vadc_trig_wait(void)
 	ret = kc81710h_vadc_trig_ready();
 	if(ret != KC_STATUS_OK)
 	{
-		uint8_t cnt = 250;
+		uint8_t cnt = 250;	// 250×1ms=250ms超时
 		for(;;)
 		{
 			kc81710h_delay_ms(1);
@@ -1351,10 +1351,10 @@ uint8_t kc81710h_cb_set(uint32_t cb)
 	uint8_t ret;
 	uint16_t buf;
 
-	buf = cb & 0x0001U;
+	buf = cb & 0x0001U;				// bit0→SWCB2(第1节均衡)
 	ret = kc81710h_write_word(KC81710H_I2C_ADDR, KC81710H_OP_SWCB2, buf);
 	if (ret) return ret;
-	buf = (cb >> 1) & 0xFFFFU;
+	buf = (cb >> 1) & 0xFFFFU;		// bit1~16→SWCB1(第2~17节均衡)
 	ret = kc81710h_write_word(KC81710H_I2C_ADDR, KC81710H_OP_SWCB1, buf);
 	if (ret) return ret;
 
@@ -1379,7 +1379,7 @@ uint8_t kc81710h_cb_read(uint32_t* cb)
     ret = kc81710h_read_word(KC81710H_I2C_ADDR, KC81710H_OP_CB_STATUS1, &buf2);
     if (ret) return ret;
 
-    *cb = (uint32_t)(((uint32_t)buf1 << 1) | (buf2 & 0x0001));
+    *cb = (uint32_t)(((uint32_t)buf1 << 1) | (buf2 & 0x0001));	// 逆映射: buf1<<1 拼 buf2低1位
 
     return KC_STATUS_OK;
 }
@@ -1449,7 +1449,7 @@ uint8_t kc81710h_co_read(uint32_t* co)
 	ret = kc81710h_read_word(KC81710H_I2C_ADDR, KC81710H_OP_COCH2, &buf2);
 	if (ret) return ret;
 
-	*co = (uint32_t)(((uint32_t)buf1 << 1) | (buf2 & 0x0001));
+	*co = (uint32_t)(((uint32_t)buf1 << 1) | (buf2 & 0x0001));	// 逆映射: buf1<<1 拼 buf2低1位
 
 	return KC_STATUS_OK;
 }
@@ -1753,11 +1753,11 @@ uint8_t kc81710h_deep_sleep_enter(void)
 	uint8_t ret;
 	uint16_t bufdata = 0;
 
-	ret = kc81710h_write_word(KC81710H_I2C_ADDR, KC81710H_OP_TEST_EN, 0xDFEE);
+	ret = kc81710h_write_word(KC81710H_I2C_ADDR, KC81710H_OP_TEST_EN, 0xDFEE);	// 0xDFEE 测试模式使能
 	if (ret) return ret;
-	ret = kc81710h_write_word(KC81710H_I2C_ADDR, KC81710H_OP_EFUSE_CTRL, 0x0001);
+	ret = kc81710h_write_word(KC81710H_I2C_ADDR, KC81710H_OP_EFUSE_CTRL, 0x0001);	// 0x0001 efuse使能
 	if (ret) return ret;
-	ret = kc81710h_write_word(KC81710H_I2C_ADDR, KC81710H_OP_EFUSE_CTRL + 1, 0x00CC);
+	ret = kc81710h_write_word(KC81710H_I2C_ADDR, KC81710H_OP_EFUSE_CTRL + 1, 0x00CC);	// 0x00CC 深睡眠配置
 	if (ret) return ret;
 
 	ret = kc81710h_write_word(KC81710H_I2C_ADDR, KC81710H_OP_PWD, KC81710H_PWD_UNLOCK_PATTERN);
@@ -1835,7 +1835,7 @@ uint8_t kc81710h_sw_check_all_req(uint8_t wait_comp)
 	// wait for doing
 	if(wait_comp)
 	{
-		uint8_t cnt = 250;
+		uint8_t cnt = 250;	// 250×1ms=250ms超时
 		for(;;)
 		{
 			kc81710h_delay_ms(1);

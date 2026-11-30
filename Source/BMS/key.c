@@ -409,7 +409,7 @@ void KeyCheck(void)
 				{
 					BatStatus.Bits.PowerOff = 1;
 					BatStatus.Bits.ShutDown = 1;  
-					ShutDownTimer = 100;
+					ShutDownTimer = 100;			// 100×10ms=1s 关机下电
 				}
 			}
 		}

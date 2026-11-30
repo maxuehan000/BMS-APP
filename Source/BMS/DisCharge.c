@@ -443,7 +443,7 @@ void DisCurMonitor(void)
 	}
 	else if (DisCurAvg > DIS_UNLOAD_CUR)
 	{
-		if (++LoadTimer > 100)
+		if (++LoadTimer > 100) // 100×10ms=1s
 		{
 			LoadTimer = 0;
 			UnLoadTimer = 0;
@@ -697,8 +697,8 @@ void DisMosAbleUpdate(void)
     /*有充电电流或无放电禁止或未出现放电电流，则放电mos允许开；
     如果已经允许开，则判断充电电流小于0.5a且放电禁止，放电mos禁止开*/
     static u8 delaydisable,delaydisdisable,discurlockdelay;
-    static u8 discurlock = 0xFF;
-    static u8 lastdisable = 0xFF;
+    static u8 discurlock = 0xFF;   // 0xFF 初始值=未锁定
+    static u8 lastdisable = 0xFF;  // 0xFF 初始值
     
     u8 disable = DisErrCheck();
 
@@ -708,9 +708,9 @@ void DisMosAbleUpdate(void)
         if(DisCurAvg>Dis_Sleep_Cur_V)
         {
             delaydisable = 0;
-            if(discurlockdelay++>30)
+            if(discurlockdelay++>30) // 30×10ms=300ms
 			{
-                discurlock = 0x5a;
+                discurlock = 0x5a; // 0x5A 放电电流锁标记
 			}
         }
         else 
@@ -733,7 +733,7 @@ void DisMosAbleUpdate(void)
             {
                 BatStatus.Bits.DsgAble = 0;
                 delaydisable = 0;
-                discurlock = 0x5a;
+                discurlock = 0x5a; // 0x5A 放电电流锁标记
             }
         }
         lastdisable = disable;
@@ -751,7 +751,7 @@ void DisMosAbleUpdate(void)
         delaydisdisable=0;
         if(ChgCurAvg>CHG_SMALL_CUR||disable==1||discurlock==0)
         {
-            if(delaydisable++>30)
+            if(delaydisable++>30) // 30×10ms=300ms
             {
                 BatStatus.Bits.DsgAble = 1;
                 if(ChgCurAvg>CHG_SMALL_CUR&&discurlock)
@@ -771,7 +771,7 @@ void DisMosAbleUpdate(void)
         delaydisable = 0;
         if(ChgCurAvg<CHG_SMALL_CUR&&disable==0)
         {
-			if(delaydisdisable++>30||discurlock)
+			if(delaydisdisable++>30||discurlock) // 30×10ms=300ms
 			{
                 BatStatus.Bits.DsgAble = 0;
 			}

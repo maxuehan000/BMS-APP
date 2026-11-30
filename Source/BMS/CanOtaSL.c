@@ -95,7 +95,7 @@ u16 crc16_modbus(const u8 *data, u16 length)
 		{
 			if(crc & 0x0001)
 			{
-				crc =(crc >>1)^ 0xA001;
+				crc =(crc >>1)^ 0xA001 /* 0xA001 CRC16-Modbus反射多项式 */;
 			}
 			else 
 			{
@@ -128,7 +128,7 @@ u32 crc32(u32 checkAddr, u32 len)
 		crc  ^= temp;
 		for (i = 0 ; i <  8;  i++)
 		{
-			crc = (crc >> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+			crc = (crc >> 1) ^ ((crc & 1) ? 0xedb88320 /* CRC32反射多项式 */ : 0);
 		}
 	}
 	return crc ^0xffffffffL;

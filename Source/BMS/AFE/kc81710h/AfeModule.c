@@ -96,7 +96,7 @@ void AfeInit(void)
 		{
 			break;
 		}
-	}while(count++ < 5);
+	}while(count++ < 5);	// 最多重试5次初始化
 
 	if(result != 0)
 	{
@@ -184,7 +184,7 @@ void AfeFetCtrl(void)
 		if(predisflag == 0)
 		{
 			predisflag = 1;
-			kc81710h_pdsg_timeout_set(800/KC81710H_PDSG_TIME_TICK);
+			kc81710h_pdsg_timeout_set(800/KC81710H_PDSG_TIME_TICK);	// 800ms 预放电超时(÷16ms/节拍)
 		}
 	}
 	else
@@ -247,7 +247,7 @@ uint8_t AfeClearFlags(void)
 	static uint8_t flagCount[4] = {0, 0, 0, 0};
 	t_KC81710H_CHIP *chip = &qcgChip;
 
-	#define CLEAR_FLAGS_COUNT_MAX		65
+	#define CLEAR_FLAGS_COUNT_MAX		65	// 连续65次置位后清中断标志
 
 	status = chip->int_flag[0];
 	if(status != flagLast[0])
@@ -291,7 +291,7 @@ uint8_t AfeClearFlags(void)
 		flagCount[1] = 0;
 	}
 
-	status = (chip->int_flag[2] & 0xFF9E);
+	status = (chip->int_flag[2] & 0xFF9E);	// 0xFF9E 屏蔽bit0/5/6(保留位)
 	if(status != flagLast[2])
 	{
 		flagLast[2] = status;
@@ -312,7 +312,7 @@ uint8_t AfeClearFlags(void)
 		flagCount[2] = 0;
 	}
 
-	status = (chip->int_flag[3] & 0xFFF0);
+	status = (chip->int_flag[3] & 0xFFF0);	// 0xFFF0 屏蔽低4位(保留位)
 	if(status != flagLast[3])
 	{
 		flagLast[3] = status;
@@ -454,7 +454,7 @@ uint8_t AfeGetInfo(t_KC81710H_CHIP *chip)
 }
 void AfeInfoUpdata(void)
 {
-	#define ERR_DELAY		5
+	#define ERR_DELAY		5	// 连续5次采样后锁存异常
 	u8 i;
 	static u8 ChgErrDelay[12] = {0};
 	static u8 DisErrDelay[12] = {0};
@@ -500,14 +500,14 @@ void AfeInfoUpdata(void)
 	}
 	
 	// 更新温度
-	BatNtcTemp[0] = (u16)(2731+qcgChip.thm[0]);
+	BatNtcTemp[0] = (u16)(2731+qcgChip.thm[0]);	// 2731=273.1K(0℃) 换算到0.1K温标
 	BatNtcTemp[2] = (u16)(2731+qcgChip.thm[1]);
 
 	// 均衡节数
 	CbState = 0;
-	if(qcgChip.cb_status & 0x010000)
-		CbState = 0x0800;
-	CbState |= (qcgChip.cb_status & 0x7ff);
+	if(qcgChip.cb_status & 0x010000)	// bit16: 第17节均衡
+		CbState = 0x0800;			// 映射到CbState bit11
+	CbState |= (qcgChip.cb_status & 0x7ff);	// 低11位: 第1~11节均衡
 
 	// 状态更新
 
@@ -969,7 +969,7 @@ void AfeRun(void)
 	if(result != 0)
 	{
 		faultCount += 1;
-		if(faultCount >= 100)
+		if(faultCount >= 100)	// 100×10ms=1s 连续失败判定AFE异常
 		{
 			BatStatus.Bits.AfeErr = 1;
 		}

@@ -4,13 +4,6 @@
 
 #define BMS_BP_MASTER
 
-/*
- * 调试用：把 CAN1 发出的报文同步转发一份到 CAN2（并包）总线上，
- * 方便并包调试时上位机在 CAN2 这一路直接看 CAN1 的数据。
- * 注意：CAN2 波特率为 1000K，上位机需按 1000K 接收。量产时注释掉此宏即可。
- */
-#define CAN1_FORWARD_TO_CAN2
-
 #ifdef CAN_AND_PROTOCOL
 
 //#define AND_OTA_FUNC
@@ -511,7 +504,7 @@ void SL_CanBmsMsgTransmit(BMS_STD_E index)
 				queue_push_back(AndTxQueue, &TxMsg);
 			}
             TxMsg.Data[1] = i+1;
-			TxMsg.Data[2] = (u8)BatData.Bat[12].Vol;
+			TxMsg.Data[2] = (u8)BatData.Bat[12].Vol;   // 第13节电芯(索引12)
             TxMsg.Data[3] = (u8)(BatData.Bat[12].Vol >> 8);
             TxMsg.Data[4] = 0;
             TxMsg.Data[5] = 0;
@@ -1019,7 +1012,7 @@ void AndCanTransmitProcess(void)
 			}
 
 			/* 充电器接入且非故障: 除本包外无其他电池包(未并包)时本包回复; CAN2并包正常时由地址最小的包回复 */
-			if((ChgType != 0x00) && (ChgType != 0x5A) && ((ReadMtOkMark() != 0x5b) || (MultiCanAddr() == 1)))
+			if((ChgType != 0x00) && (ChgType != 0x5A) && ((ReadMtOkMark() != 0x5b /* 0x5b 并包正常标记 */) || (MultiCanAddr() == 1)))
 			{
 				SL_CanChgMsgTransmit();
 			}
@@ -1036,11 +1029,6 @@ void AndCanTransmitProcess(void)
 	{
 		return;			// no data in queue
 	}
-
-#ifdef CAN1_FORWARD_TO_CAN2
-	/* 调试模式：无条件把 CAN1 的帧转发到 CAN2 发送队列（不依赖 CAN1 是否发送成功） */
-	queue_push_back(MtTxQueue, &QueueMsg);
-#endif
 
 	if (CAN_TxSTS_NoMailBox == CAN_TransmitMessage(AND_CAN_DEV, &QueueMsg))
 	{

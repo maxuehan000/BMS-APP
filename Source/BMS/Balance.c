@@ -74,19 +74,19 @@ static u16 ChgBalanceGetSel(void)
 
 	if (swap == 0)
 	{
-		if (chan & 0x55555555)
-			chan_act = (chan & 0x55555555);			
+		if (chan & 0x55555555 /* 偶节(bit0/2/4...)掩码 */)
+			chan_act = (chan & 0x55555555 /* 偶节(bit0/2/4...)掩码 */);			
 		else
-			chan_act = (chan & 0xAAAAAAAA);
+			chan_act = (chan & 0xAAAAAAAA /* 奇节(bit1/3/5...)掩码 */);
 
 		swap = 1;
 	}
 	else
 	{
-		if (chan & 0xAAAAAAAA)
-			chan_act = (chan & 0xAAAAAAAA);
+		if (chan & 0xAAAAAAAA /* 奇节(bit1/3/5...)掩码 */)
+			chan_act = (chan & 0xAAAAAAAA /* 奇节(bit1/3/5...)掩码 */);
 		else
-			chan_act = (chan & 0x55555555);
+			chan_act = (chan & 0x55555555 /* 偶节(bit0/2/4...)掩码 */);
 
 		swap = 0;
 	}

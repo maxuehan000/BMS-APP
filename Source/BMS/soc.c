@@ -193,8 +193,8 @@ u8 SocOcvLookup(void)
 			}
 			else if((BatData.VolMin > SocOcvTbl[i - 1].Vol) && (BatData.VolMin < SocOcvTbl[i].Vol))
 			{
-				delta_vol = (u16)(SocOcvTbl[i].Soc - SocOcvTbl[i - 1].Soc) * 1000 / (SocOcvTbl[i].Vol - SocOcvTbl[i - 1].Vol);
-				soc = SocOcvTbl[i - 1].Soc + (u8)((u32)(BatData.VolMin - SocOcvTbl[i - 1].Vol) * delta_vol / 1000);
+				delta_vol = (u16)(SocOcvTbl[i].Soc - SocOcvTbl[i - 1].Soc) * 1000 / (SocOcvTbl[i].Vol - SocOcvTbl[i - 1].Vol);  // ×1000 放大到0.1%精度
+				soc = SocOcvTbl[i - 1].Soc + (u8)((u32)(BatData.VolMin - SocOcvTbl[i - 1].Vol) * delta_vol / 1000);  // ÷1000 还原
 				break;
 			}
 		}
@@ -288,7 +288,7 @@ static void SocSohCaculte(void)
 
 	if (index >= CYCLE_SOH_NUM)
 	{
-		soh = 60;
+		soh = 60;	// 60% SOH下限
 	}
 	else 
 	{
@@ -363,11 +363,11 @@ static void SocFrocUpdate(void)
 
     if(DataFlashPowerDownSave.Soc.Cycle < 3)
     {
-        DataFlashPowerDownSave.Soc.Froc = ((u16)FroCap + DataFlashPowerDownSave.Soc.Froc) / 2;
+        DataFlashPowerDownSave.Soc.Froc = ((u16)FroCap + DataFlashPowerDownSave.Soc.Froc) / 2;  // 前期(循环<3)1:1平均
     }
     else
     {
-        DataFlashPowerDownSave.Soc.Froc = ((u16)FroCap + DataFlashPowerDownSave.Soc.Froc * 3) / 4;
+        DataFlashPowerDownSave.Soc.Froc = ((u16)FroCap + DataFlashPowerDownSave.Soc.Froc * 3) / 4;  // 后期1:3加权平均
     }
 
     /* frozen capacity limit */
@@ -377,9 +377,9 @@ static void SocFrocUpdate(void)
     }
 
     DataFlashPowerDownSave.Soc.Fcc = CAPACITY_DESIGN - DataFlashPowerDownSave.Soc.Froc;
-    SocCtr.CapHalfP = DataFlashPowerDownSave.Soc.Fcc / 200;
-    SocCtr.CapOneP = DataFlashPowerDownSave.Soc.Fcc / 100;
-    SocCtr.CapDoubleP = DataFlashPowerDownSave.Soc.Fcc / 50;
+    SocCtr.CapHalfP = DataFlashPowerDownSave.Soc.Fcc / 200;  // ÷200=0.5%容量
+    SocCtr.CapOneP = DataFlashPowerDownSave.Soc.Fcc / 100;   // ÷100=1%容量
+    SocCtr.CapDoubleP = DataFlashPowerDownSave.Soc.Fcc / 50;  // ÷50=2%容量
 }
 #endif
 
@@ -428,7 +428,7 @@ static void SocUpdate(void)
 	        if(DataFlashPowerDownSave.Soc.SocS > 99)
 	        {
 	            DataFlashPowerDownSave.Soc.SocS = 99;
-	            DataFlashPowerDownSave.Soc.RmcDisp = DataFlashPowerDownSave.Soc.Fcc - (DataFlashPowerDownSave.Soc.Fcc>>7);
+	            DataFlashPowerDownSave.Soc.RmcDisp = DataFlashPowerDownSave.Soc.Fcc - (DataFlashPowerDownSave.Soc.Fcc>>7);  // Fcc>>7≈0.78%(1/128) 留余量
 	        }
 	    }
     }
@@ -491,7 +491,7 @@ void SocInit(void)
     else
     {
         SocCtr.OcvWait = 0;
-        SocCtr.InitDelay = SOC_INIT_DELAY>>2;
+        SocCtr.InitDelay = SOC_INIT_DELAY>>2;  // ÷4 已校准缩短开机延时
     }
 
     if(DataFlashPowerDownSave.Soc.SocImAms >= MAMS_TO_MAH*2)
@@ -499,7 +499,7 @@ void SocInit(void)
         DataFlashPowerDownSave.Soc.SocImAms = 0;
     }
 
-    if (DataFlashPowerDownSave.Soc.Cycle > 1000)
+    if (DataFlashPowerDownSave.Soc.Cycle > 1000)  // 1000次循环上限
     {
     	DataFlashPowerDownSave.Soc.Cycle = 0;
     }
@@ -919,8 +919,8 @@ u8 SocOcvRealTime(u16 OcvVol)
             }
             else if((OcvVol > SocOcvRealTbl[i][j - 1].Vol) && (OcvVol < SocOcvRealTbl[i][j].Vol))
             {
-            	delta_vol = (u16)((u32)1000*(SocOcvRealTbl[i][j].Soc - SocOcvRealTbl[i][j - 1].Soc) / (SocOcvRealTbl[i][j].Vol - SocOcvRealTbl[i][j - 1].Vol));
-	            soc = SocOcvRealTbl[i][j - 1].Soc + (u8)((u32)(OcvVol - SocOcvRealTbl[i][j - 1].Vol) * delta_vol / 1000);
+            	delta_vol = (u16)((u32)1000*(SocOcvRealTbl[i][j].Soc - SocOcvRealTbl[i][j - 1].Soc) / (SocOcvRealTbl[i][j].Vol - SocOcvRealTbl[i][j - 1].Vol));  // ×1000 放大到0.1%精度
+	            soc = SocOcvRealTbl[i][j - 1].Soc + (u8)((u32)(OcvVol - SocOcvRealTbl[i][j - 1].Vol) * delta_vol / 1000);  // ÷1000 还原
                 break;
             }
         }
@@ -958,24 +958,24 @@ void SocDispCtrl(void)
 	
   if (IS_CHG_STATE())
     {
-    	SocUp = 100;
-    	SocLow = 85;
+    	SocUp = 100;	// 高SOC段平滑上限100%
+    	SocLow = 85;	// 高SOC段平滑下限85%
     	
     	if (((SocUp >= SocOcv) && (SocLow <= SocOcv))
         	|| ((SocUp >= DataFlashPowerDownSave.Soc.SocS) && (SocLow <= DataFlashPowerDownSave.Soc.SocS)))  
 	    {
-	        Dynamic1mAh = (u32)MAMS_TO_MAH * (1001 - SocOcv*10) / (1001 - DataFlashPowerDownSave.Soc.SocS*10);
+	        Dynamic1mAh = (u32)MAMS_TO_MAH * (1001 - SocOcv*10) / (1001 - DataFlashPowerDownSave.Soc.SocS*10);  // 1001=100.0%+0.1防除零,×10按0.1%精度
 	    }
     }
     else
 	{
-		SocUp = 15;
-    	SocLow = 0;
+		SocUp = 15;	// 低SOC段平滑上限15%
+    	SocLow = 0;	// 低SOC段平滑下限0%
     		
 	    if (((SocUp >= SocOcv) && (SocLow <= SocOcv))
 			 || ((SocUp >= DataFlashPowerDownSave.Soc.SocS) && (SocLow <= DataFlashPowerDownSave.Soc.SocS)))
 		{
-	        Dynamic1mAh = (u32)MAMS_TO_MAH * (SocOcv*10 + 1) / (DataFlashPowerDownSave.Soc.SocS*10 + 1);
+	        Dynamic1mAh = (u32)MAMS_TO_MAH * (SocOcv*10 + 1) / (DataFlashPowerDownSave.Soc.SocS*10 + 1);  // ×10按0.1%精度,+1防除零
 	    }
 	}
 }

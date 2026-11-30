@@ -64,7 +64,7 @@ u8 CalibPackVol(u8 *uartbuf)
 		} 
 		
 
-		if(vol_diff > 2000)
+		if(vol_diff > 2000) // 2000mV 校准误差上限
 		{
 			return 0;
 		}
@@ -130,13 +130,13 @@ void CalibZeroCurRun(s32 Current)
     static u8 cnt = 0;
     static s32 CurSum = 0;
     
-    if(cnt++ < 8)
+    if(cnt++ < 8) // 8次采样求平均
     {
         CurSum += Current;
     }
     else
     {
-        ZeroCur = (s16)(CurSum/8);
+        ZeroCur = (s16)(CurSum/8); // 8次采样求平均
         CurSum = 0;
         cnt = 0;
     }
@@ -210,23 +210,26 @@ void CalibChgCur(u8 *uartbuf)
 
 void CalibCurBias(void)
 {
-	u8 i;
+	static u8  cnt = 0;
+	static u32 sum = 0;
 	u16 TempCur;
 
-	ChgCurZero = 0;
-
-	for(i=0; i<8; i++)							// 读取放电零漂电流值
+	if(cnt >= OPA_ZERO_CALIB_NUM)			// 已完成，不再重复校准
 	{
-		TempCur = AdcData.ADVal[CH_OPAM_CUR];
-		if((TempCur>CHG_CUR_ZERO_MAX) || (TempCur<CHG_CUR_ZERO_MIN))
-		{
-			TempCur = CHG_CUR_ZERO_DEFAULT;
-		}
-		ChgCurZero += TempCur;
-		Delay1ms(2);
+		return;
 	}
 
-	ChgCurZero = ChgCurZero>>3;
+	TempCur = AdcData.ADVal[CH_OPAM_CUR];
+	if((TempCur > CHG_CUR_ZERO_MAX) || (TempCur < CHG_CUR_ZERO_MIN))
+	{
+		TempCur = CHG_CUR_ZERO_DEFAULT;
+	}
+
+	sum += TempCur;
+	if(++cnt >= OPA_ZERO_CALIB_NUM)
+	{
+		ChgCurZero = (u16)(sum / OPA_ZERO_CALIB_NUM);
+	}
 }
 
 void CalibInit(void)

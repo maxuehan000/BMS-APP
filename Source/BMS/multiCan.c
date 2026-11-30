@@ -363,7 +363,7 @@ u8 MTCanReceiveProcess(CanRxMessage RxMsg, CanTxMessage *TxMsg)
             if(RxMsg.Data[0]==0xa5&& RxMsg.Data[1]==0x5a)
             {
                 BatStatus.Bits.PowerOff = 1;
-                ShutDownTimer = 50;
+                ShutDownTimer = 50;   // 50×10ms=500ms
                 BatStatus.Bits.ShutDown = 1;
             }
             if(RxMsg.Data[0]==0x5a&& RxMsg.Data[1]==0xa5&&(BatStatus.Bits.DetIn==0)&&(BatStatus.Bits.Active==0))
@@ -761,14 +761,14 @@ void  MtBmsControlJudge(void)
     MyBmsData.MTBmsStatus.bits.dis = BatStatus.Bits.Dis;
     MyBmsData.MTBmsStatus.bits.chg = BatStatus.Bits.Chg;
     MyBmsData.MTBmsStatus.bits.chgplugin = BatStatus.Bits.ChgPlugin;
-    MyBmsData.MTBmsStatus.bits.bmserr = (BatStatus.Bytes.DisProt&0XBf)>0||(BatStatus.Bytes.ChgProt&0X7E)>0||BatStatus.Bytes.HardFault>0||BatStatus.Bits.ChgOV2?1:0;
-    MyBmsData.MTBmsStatus.bits.chgerr = (BatStatus.Bytes.ChgProt&0X7E)>0||BatStatus.Bytes.HardFault||BatStatus.Bits.ChgOV2?1:0;
+    MyBmsData.MTBmsStatus.bits.bmserr = (BatStatus.Bytes.DisProt&0XBf /* 0xbf=0b10111111 除DisUL外放电保护 */)>0||(BatStatus.Bytes.ChgProt&0X7E /* 0x7e=0b01111110 除ChgOV/ChgFC外充电保护 */)>0||BatStatus.Bytes.HardFault>0||BatStatus.Bits.ChgOV2?1:0;
+    MyBmsData.MTBmsStatus.bits.chgerr = (BatStatus.Bytes.ChgProt&0X7E /* 0x7e=0b01111110 除ChgOV/ChgFC外充电保护 */)>0||BatStatus.Bytes.HardFault||BatStatus.Bits.ChgOV2?1:0;
     if(BatStatus.Bits.ChgOT||BatStatus.Bits.ChgMOT)
     {
-        if((BatStatus.Bytes.ChgProt&0xcf)==0&&BatStatus.Bytes.HardFault==0&&BatStatus.Bits.ChgOV2==0)
+        if((BatStatus.Bytes.ChgProt&0xcf /* 0xcf=0b11001111 清ChgOT/ChgMOT过温位 */)==0&&BatStatus.Bytes.HardFault==0&&BatStatus.Bits.ChgOV2==0)
             MyBmsData.MTBmsStatus.bits.chgerr = 15;
     }
-    MyBmsData.MTBmsStatus.bits.diserr = (BatStatus.Bytes.DisProt&0XBE)>0||BatStatus.Bytes.HardFault?1:0;
+    MyBmsData.MTBmsStatus.bits.diserr = (BatStatus.Bytes.DisProt&0XBE /* 0xbe=0b10111110 除DisUV/DisUL外放电保护 */)>0||BatStatus.Bytes.HardFault?1:0;
     MyBmsData.MTBmsStatus.bits.chgov = BatStatus.Bits.ChgOV||BatStatus.Bits.ChgFC;
     MyBmsData.MTBmsStatus.bits.disuv = BatStatus.Bits.DisUV || BatStatus.Bits.DisDUV;
     MyBmsData.MTBmsStatus.bits.key = (BatStatus.Bits.KeyOn && BatStatus.Bits.Active);
@@ -825,10 +825,10 @@ void  MtBmsControlJudge(void)
     if((MT_OkMark>=0x5a ||BatStatus.Bits.CanErr==0||SingleMosOnMark==0x5a)&&BatStatus.Bits.DetIn&&BatStatus.Bits.Active)/*如果和detin关联，需要让detin检测时间变长？*/
     {/*并包获取地址成功，或无通讯异常，进入mos控制判断，并包获取地址成功才可以进行开关mos控制,重新广播期间暂停mos控制，维持原状*/
         multipacknum = 0;
-        multiminpackvol=0xffff;
+        multiminpackvol=0xffff;   // 0xffff u16最大值哨兵
         multimaxpackvol=0;
-        multimaxcur = -32760;
-        multimincur = 32760;
+        multimaxcur = -32760;      // s16最小值哨兵
+        multimincur = 32760;       // s16最大值哨兵
         multitotalcur = 0;
         OtherChgPlugin = 0;
         mycrv = (s32)MyBmsData.cur*MyBmsData.iR/500;
@@ -2285,7 +2285,7 @@ void CheckSingleMosOnMarkToClr(void)
 
 		if(SingleMosOnMark == 0x5a)
 		{
-			if(ecu_sleep_timeout++ > 5*60*100)
+			if(ecu_sleep_timeout++ > 5*60*100) // 5分钟(5*60s*100节拍/s)超时
 			{
 				SingleMosOnMark = 0;
 				ecu_sleep_timeout = 0;

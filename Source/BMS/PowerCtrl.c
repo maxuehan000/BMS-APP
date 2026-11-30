@@ -38,7 +38,7 @@ void MiscRun(void)
 		return;
     TimerMiscFlag = 0;
 
-    if (++FeedDogTimer >= 10)
+    if (++FeedDogTimer >= 10)    // 10ms×10=100ms 喂狗周期
     {
     	FeedDogTimer = 0;
     	HwClrWdt();                                 // 系统喂狗
@@ -89,8 +89,8 @@ void PowerSafeCheck(void)
 		SafeEventTimer = 0;
 		DataLogPwrOffSave(0);		// save power-down data before force power off
 		AfeFetForceClose();	
-		Delay1ms(2000);
-		AfeSetPowerMode(2);
+		Delay1ms(2000);			// 强制关 MOS 后等待 2s 稳定
+		AfeSetPowerMode(2);		// 2=AFE shutdown 下电模式
 		Delay1ms(1000);			// 确保CON持续关闭，避免外部操作又重开。(延时函数内部已喂狗)
 	}
 }
@@ -577,7 +577,7 @@ void PowerStatusProcess(void)
 void  SleepOrPowerOffPause(void)
 {
     EnterSleepTimer = 0;
-    ShutDownTimer = 50;
+    ShutDownTimer = 50;				// 50×10ms=500ms 关机延时
 }
 
 ///*****************************************************************************
@@ -664,7 +664,7 @@ void  SleepOrPowerOffPause(void)
 
 //    	DataLogPwrOffSave(0);
 //    	
-//    	AfeSetPowerMode(2);
+//    	AfeSetPowerMode(2);		// 2=AFE shutdown 下电模式
 
 //    	Delay1ms(100);
 
@@ -705,7 +705,7 @@ void PowerOffCtrl(void)
             {
                 BatStatus.Bits.PowerOff = 1;
                 BatStatus.Bits.ShutDown = 1;
-                ShutDownTimer = 100;
+                ShutDownTimer = 100;			// 100×10ms=1s 关机下电
             }
         }
     }
@@ -762,13 +762,13 @@ void PowerOffCtrl(void)
 			{
 				DataLogPwrOffSave(0);
 				poweroffsavemark++;
-				Delay1ms(10);
+				Delay1ms(10);			// 断电日志写完后延时 10ms
 			}
     	AfeFetForceClose();
 	
-    	AfeSetPowerMode(2);
+    	AfeSetPowerMode(2);		// 2=AFE shutdown 下电模式
 
-		Delay1ms(150);
+		Delay1ms(150);				// 下电动作延时 150ms
     }
     else
     {

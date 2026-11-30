@@ -442,7 +442,7 @@ void FuncProduce(u8 RW_Flag)
             if(RW_Flag == 0)
             {
 								ZeroClib(1);
-                if(UartBuf[5] <= 32)
+                if(UartBuf[5] <= 32)   // 二维码固定32字节
                 {
                     memcpy(DataFlashAtOnceSave.QRCode, (u8 *)&UartBuf[6], 32);
                     AtOnceSaveDataWrite();
@@ -460,7 +460,7 @@ void FuncProduce(u8 RW_Flag)
 #if 1	// 沿用V13，使用SN指令写入PACK端的二维码
 		case COMM_SN:
 		{
-			if (UartBuf[5] <= 20)
+			if (UartBuf[5] <= 20)	// SN码固定20字节
 			{
 	            if(RW_Flag == 0)
 	            {
@@ -1224,7 +1224,7 @@ const GENERAL_INFO_LEN_T AteGeneralInfoLenth =
 
 void FuncATE(u8 rwFlag)
 {
-	#define ATE_FORCE_CTRL_DELAY		500
+	#define ATE_FORCE_CTRL_DELAY		500	// 500×10ms=5s 默认强制控制时长
 	u8 i = 0;
 	u8 j = 0;
 	u16 Data16;
@@ -1389,7 +1389,7 @@ void FuncATE(u8 rwFlag)
 			UartBuf[j++] = (u8)(CmosNtcTemp);
 			UartBuf[j++] = (u8)(CmosNtcTemp>>8);
 
-			UartBuf[j] = AFE_ALTN_VALID();
+			UartBuf[j] = AFE_ALTN_VALID();	// 按键状态字节: bit2=AFE备用有效, bit0=VLOCK
 			UartBuf[j] <<= 1;
 			UartBuf[j] <<= 1;
 			UartBuf[j] |= VLOCK_IN();

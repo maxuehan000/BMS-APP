@@ -166,6 +166,15 @@ static void UpgradeBWPackDecode(void)
 	{
 		PreSeq = 0;
 		wDataIndex = 0;
+
+		/* 短路/过流状态检测：放电短路/放电过流(含过流锁)/充电过流时禁止升级 */
+		if (BatStatus.Bits.DisSC || BatStatus.Bits.DisOC || BatStatus.Bits.DisOCL || BatStatus.Bits.ChgOC)
+		{
+			AppUpgradeTimer = 0;            /* 拒绝进入升级，避免系统误判"升级中" */
+			UpgradeBWReply(AC_BMS_FAIL);
+			return;
+		}
+
 		/* 固件识别码 */
 		#define FW_ID_CODE      "BlueWay"
 		for (i=0; i<7; i++)
@@ -260,7 +269,7 @@ static void UpgradeBWPackDecode(void)
 		}
 
 		Crc32_Tail = *((volatile u32*)(FLASH_FW_BACKUP_ADDR+UpgradeCtr.FwSize-4));
-		Crc32_Calc = SwCrc32(0xFFFFFFFF, (u8*)FLASH_FW_BACKUP_ADDR, UpgradeCtr.FwSize-4);
+		Crc32_Calc = SwCrc32(0xFFFFFFFF /* CRC32初值 */, (u8*)FLASH_FW_BACKUP_ADDR, UpgradeCtr.FwSize-4);
 		if(Crc32_Calc != Crc32_Tail)
 		{
 			UpgradeBWReply(AC_FW_TAIL_ERR);

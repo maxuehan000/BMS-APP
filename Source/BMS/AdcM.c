@@ -298,12 +298,7 @@ void AdcM_Ctrl(void)
 
 #ifdef OPA_COC_EN
     {
-        static u8 opa_zero_calib_done = 0;
-        if(!opa_zero_calib_done)
-        {
-            opa_zero_calib_done = 1;
-            CalibCurBias();
-        }
+        CalibCurBias();     // 每个 10ms 周期采样一次，累计 OPA_ZERO_CALIB_NUM 次后自动完成
     }
 #endif
 }

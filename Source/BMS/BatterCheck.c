@@ -39,9 +39,9 @@ const u8 VCELL_AD[CELL_NUM] =
 #endif
 
 #ifdef MCU_VDD_CHECK
-#define VDD_UNCALIB_MAX_ERR		400
-#define VDD_CALIB_MAX_ERR		150
-#define VDD_VERIFY_CAL(_vdd)	(~(u16)(_vdd+0x0053))
+#define VDD_UNCALIB_MAX_ERR		400	// 400mV 未校准允许误差
+#define VDD_CALIB_MAX_ERR		150	// 150mV 已校准允许误差
+#define VDD_VERIFY_CAL(_vdd)	(~(u16)(_vdd+0x0053))	// 0x0053 校验偏置常数(取反求和)
 
 static u16 VddMaxErr;
 static u16 VddRef;
@@ -376,7 +376,7 @@ void PackVolUpdate(void)
 
 void BatOpaCurUpdate(void)
 {
-    #define FILTERNUM 8
+    #define FILTERNUM 8	// 8点滑动平均滤波窗口
     
 	static u16 CurFilter[FILTERNUM] = {0};
     static u8 filtercount = 0;
@@ -402,6 +402,13 @@ void BatOpaCurUpdate(void)
     ab = 0;
     for(i=0;i<FILTERNUM;i++)
         ab +=CurFilter[i];
+
+    if(ChgCurZero == 0)      /* 零点尚未校准完成，输出 0 避免误电流 */
+    {
+        OpaCurrent = 0;
+        return;
+    }
+
     CurData = (s32)(ChgCurZero - ab/FILTERNUM);
     OpaCurrent = (s32)CurData*OPA_CUR_GAIN;
 }

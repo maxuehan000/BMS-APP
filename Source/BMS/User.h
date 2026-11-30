@@ -240,6 +240,9 @@
 #define CHG_CUR_ZERO_MAX        (CHG_CUR_ZERO_DEFAULT+516)             // 充电零飘范围最大值 20mV*20.8 / 3300*4096 = 516
 #define CHG_CUR_ZERO_MIN        (CHG_CUR_ZERO_DEFAULT-516)             // 充电零飘范围最小值  
 
+/* 运放电流零点上电校准：跨 N 个 10ms 周期采样求平均（避开工频纹波与上电瞬态） */
+#define OPA_ZERO_CALIB_NUM      32
+
 #pragma pack(1)						// 按1字节对齐
 typedef struct
 {

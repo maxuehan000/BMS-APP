@@ -189,13 +189,13 @@ void ChgPlugInCheck(void)
 	{
 		cChgOutCnt = 0;
 		ccchgoutcnt = 0;
-		if (/*(BatStatus.Bits.Chg==1) &&*/ (ChgCurAvg>CHG_SMALL_CUR)||BatData.cur > 1000 || ReadEcuChgPluginState() == 1) //高压包靠ECU发送充电器状态识别
+		if (/*(BatStatus.Bits.Chg==1) &&*/ (ChgCurAvg>CHG_SMALL_CUR)||BatData.cur > 1000 /* 1000mA=1A */ || ReadEcuChgPluginState() == 1) //高压包靠ECU发送充电器状态识别
 		{
 			if (++cChgInCnt > CHG_PLUGIN_DELAY*2)
 			{
 				BatStatus.Bits.ChgPlugin = 1; 
-				BatStatus.Bytes.ChgProt&=0x91;
-				BatStatus.Bytes.DisProt&=0x1c;
+				BatStatus.Bytes.ChgProt&=0x91;// 0x91=0b10010001，仅保留ChgFC/ChgOT/ChgOV位，清其余充电保护位
+				BatStatus.Bytes.DisProt&=0x1c;// 0x1c=0b00011100，仅保留DisSC/DisOCL/DisOC位，清其余放电保护位
 				BatStatus.Bytes.HardFault=0;
 				BatStatus.Bits.PowerOff = 0;
 				BatStatus.Bits.Sleep = 0;
@@ -226,8 +226,8 @@ void ChgPlugInCheck(void)
 			if(++vChgInCnt>CHG_PLUGIN_DELAY)
 			{
 				BatStatus.Bits.ChgPlugin = 1; 
-				BatStatus.Bytes.ChgProt&=0x91;
-				BatStatus.Bytes.DisProt&=0x1c;
+				BatStatus.Bytes.ChgProt&=0x91;// 0x91=0b10010001，仅保留ChgFC/ChgOT/ChgOV位，清其余充电保护位
+				BatStatus.Bytes.DisProt&=0x1c;// 0x1c=0b00011100，仅保留DisSC/DisOCL/DisOC位，清其余放电保护位
 				BatStatus.Bytes.HardFault=0;
 				BatStatus.Bits.PowerOff = 0;
 				BatStatus.Bits.KeyOn = 1;
@@ -260,7 +260,7 @@ void ChgPlugInCheck(void)
 			cChgOutCnt = 0;
 		}
 		
-		if(ChgCurAvg<CHG_OUT_CUR&&BatData.VolPack<BatData.VolStack+250)
+		if(ChgCurAvg<CHG_OUT_CUR&&BatData.VolPack<BatData.VolStack+250 /* 250mV 滞回 */)
 		{
 				if(++ccchgoutcnt>CHG_PLUGOUT_DELAY*1)
 				{
@@ -295,9 +295,9 @@ void ChgPlugInCheck(void)
 		{
 			if(ReadMtChgPluginState())
 			{
-				ChgClearMark = 0x5A;
-				BatStatus.Bytes.ChgProt&=0x91;
-				BatStatus.Bytes.DisProt&=0x1c;
+				ChgClearMark = 0x5A;// 0x5A 并包充电清除标记
+				BatStatus.Bytes.ChgProt&=0x91;// 0x91=0b10010001，仅保留ChgFC/ChgOT/ChgOV位，清其余充电保护位
+				BatStatus.Bytes.DisProt&=0x1c;// 0x1c=0b00011100，仅保留DisSC/DisOCL/DisOC位，清其余放电保护位
 				BatStatus.Bytes.HardFault=0;
 			}
 		}
@@ -352,7 +352,7 @@ void ChgOverVolCheck(void)
             ChgSecTimer = 0;
             ChgMinTimer++;
 		#if 1
-            if (ChgMinTimer >= 3)
+            if (ChgMinTimer >= 3) // 3分钟(3×60s)后唤醒置Active
             {
             	PRODUCT_ACTIVE();
             }
@@ -427,7 +427,7 @@ void ChgOverVolCheck(void)
 		{
 			Dis1ATimer = 0;
 		}
-		else if(SocInfo.SocS > 98)
+		else if(SocInfo.SocS > 98) // 98%
 		{
 			Dis1ATimer = 0;
 		}
@@ -746,8 +746,8 @@ void ChgMosAbleUpdate(void)
         if(ChgCurAvg>CHG_SLEEP_CUR)
         {
             delaychgable = 0;
-            if(chgcurlockdelay++>30)
-                chgcurlock = 0x5a;
+            if(chgcurlockdelay++>30) // 30×10ms=300ms
+                chgcurlock = 0x5a; // 0x5A 充电电流锁标记
         }
         else chgcurlockdelay= 0;
     }
@@ -766,7 +766,7 @@ void ChgMosAbleUpdate(void)
                 {
                     BatStatus.Bits.ChgAble = 0;
                     delaychgable = 0;
-                    chgcurlock = 0x5a;
+                    chgcurlock = 0x5a; // 0x5A 充电电流锁标记
                 }
             }
         }
@@ -783,7 +783,7 @@ void ChgMosAbleUpdate(void)
         delaychgdisable=0;
         if( (DisCurAvg>DIS_UNLOAD_CUR) || chgable==1 || (chgcurlock==0) )
         {/*有放电电流或允许充电或未充电电流锁下允许充电MOS开*/
-            if(delaychgable++>50)
+            if(delaychgable++>50) // 50×10ms=500ms
             {
                 BatStatus.Bits.ChgAble = 1;
                 if(DisCurAvg>DIS_UNLOAD_CUR&&chgcurlock)
@@ -797,7 +797,7 @@ void ChgMosAbleUpdate(void)
         delaychgable = 0;
         if(DisCurAvg<DIS_UNLOAD_CUR&&chgable==0)
         {
-            if(delaychgdisable++>80||(chgcurlock))
+            if(delaychgdisable++>80||(chgcurlock)) // 80×10ms=800ms
                 BatStatus.Bits.ChgAble = 0;
         }
         else delaychgdisable = 0;

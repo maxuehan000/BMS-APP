@@ -26,7 +26,7 @@ static u32 CrcCalc(u8 *pCrcBuf, u16 Size)
 	u16 i;
 	u32 crc;
 
-	crc = 0x12345678;
+	crc = 0x12345678;	// 0x12345678 CRC初值(累加和校验)
 	for (i=0; i<Size; i++)
 	{
 		crc += *(pCrcBuf+i);
@@ -40,6 +40,30 @@ static u32 CrcCalc(u8 *pCrcBuf, u16 Size)
 #define AT_ONCE_SAVE_CRC_LEN	((u16)((u8 *)&DataFlashAtOnceSave.Crc - (u8 *)&DataFlashAtOnceSave))
 
 /*****************************************************************************
+ 函 数 名  : AtOnceSaveDataCmp
+ 功能描述  : 比较 Flash 已保存内容与待写入数据是否一致
+ 输入参数  : void
+ 返 回 值  : 1:内容一致  0:存在差异
+*****************************************************************************/
+static u8 AtOnceSaveDataCmp(void)
+{
+	u16 i;
+	u16 len = (u16)(sizeof(DataFlashAtOnceSave) / 4);
+	volatile u32 *pFlash = (volatile u32 *)(FLASH_DATA_BASE_ADDR + AT_ONCE_SAVE_ADDR);
+	u32 *pData = (u32 *)&DataFlashAtOnceSave;
+
+	for (i = 0; i < len; i++)
+	{
+		if (pFlash[i] != pData[i])
+		{
+			return 0;			// 存在差异，需要写入
+		}
+	}
+
+	return 1;					// 内容一致，跳过重复擦写
+}
+
+/*****************************************************************************
  函 数 名  : AtOnceSaveDataWrite
  功能描述  : 立即保存数据的写入
  输入参数  : AT_ONCE_SAVE_ADDR 立即保存数据结构首址   DataFlashAtOnceSave  立即保存的数据
@@ -50,6 +74,13 @@ void AtOnceSaveDataWrite(void)
 #ifdef DATA_CRC_VERIFY
 	DataFlashAtOnceSave.Crc = CrcCalc((u8 *)&DataFlashAtOnceSave, AT_ONCE_SAVE_CRC_LEN);
 #endif
+
+	/* 写入比对：Flash 已存内容与待写数据一致时不重复擦写，延长 Flash 寿命 */
+	if (AtOnceSaveDataCmp())
+	{
+		return;
+	}
+
 	HwDataUnlock();
 	HwDataPageWrite(AT_ONCE_SAVE_ADDR, (u32 *)&DataFlashAtOnceSave,	sizeof(DataFlashAtOnceSave)/4); //调用此代码必须保证地址范围在一个page内
 	HwDataLock();
