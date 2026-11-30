@@ -68,7 +68,7 @@ typedef uint8_t			bit;
 
 
 //#define COM_TIME_OUT
-#define UART_DEBUG                                // 使能Uart,打印调试信息控制宏
+//#define UART_DEBUG                                // 使能Uart,打印调试信息控制宏
 //#define UART_CLIENT                               // 客户产品uart通讯宏
 #define BOOTLOADER
 #define SOC_SUPPORT

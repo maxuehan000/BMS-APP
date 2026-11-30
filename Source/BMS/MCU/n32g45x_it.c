@@ -55,6 +55,9 @@ static volatile u32 Tick1msIntCnt = 0;
 static volatile u32 CanIntCnt = 0;
 static volatile u32 RtcIntCnt = 0;
 static volatile u32 UartIntCnt = 0;
+volatile u32 Uart4RxIrqCnt = 0;        /* UART4 接收中断(RXDNE)触发次数，调试观测用：每收到1字节+1 */
+volatile u8  Uart4RxDbgBuf[40];        /* 调试：暂存最近收到的原始字节 */
+volatile u8  Uart4RxDbgLen = 0;        /* 调试：已暂存的原始字节数 */
 
 
 /** @addtogroup N32L40x_StdPeriph_Template
@@ -214,7 +217,12 @@ void UART4_IRQHandler(void)
 	UartIntCnt++;
 	if(USART_GetIntStatus(UART4, USART_INT_RXDNE) != RESET)
 	{
+		Uart4RxIrqCnt++;
 		rx_data = USART_ReceiveData(UART4);
+		if(Uart4RxDbgLen < sizeof(Uart4RxDbgBuf))
+		{
+			Uart4RxDbgBuf[Uart4RxDbgLen++] = rx_data;
+		}
 		UartReceive(rx_data);
 	}
 	if(USART_GetIntStatus(UART4, USART_INT_IDLEF) != RESET)

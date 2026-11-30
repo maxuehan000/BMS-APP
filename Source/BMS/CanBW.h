@@ -126,4 +126,7 @@ void CanLoopTestPoll(void);
 u8   CanLoopTestCan1Rx(CanRxMessage *RxMsg);
 u8   CanLoopTestCan2Rx(CanRxMessage *RxMsg);
 
+extern u8 CanLoopResult;                    /* 环回结果: 1=成功 0=失败 */
+extern u8 CanLoopDone;                      /* 环回完成标志 */
+
 #endif

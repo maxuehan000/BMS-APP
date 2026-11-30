@@ -34,6 +34,10 @@
 
 const char version[3] __attribute__((at(0x08003000))) = "0A";	// 版本号字符串固定烧录于 Flash 地址 0x08003000
 
+extern volatile u32 Uart4RxIrqCnt;   /* UART4 接收中断计数（定义于 n32g45x_it.c），每收到1字节+1 */
+extern volatile u8  Uart4RxDbgBuf[40];
+extern volatile u8  Uart4RxDbgLen;
+
 /*****************************************************************************
  函 数 名  : VarTimerReset
  功能描述  : 计时器复位
@@ -313,7 +317,7 @@ int main(void)
 		BootJudge();
 #endif
 #ifdef UART_DEBUG
-		UartDebug();                                // 调试信息打印
+//	UartDebug();                                // 调试信息打印	
 #endif
     }
 }

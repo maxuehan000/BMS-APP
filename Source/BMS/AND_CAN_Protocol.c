@@ -976,6 +976,11 @@ void AndCanTransmitProcess(void)
 {
 	CanTxMessage QueueMsg;
 
+	if (IS_FACTORY_TEST_MODE())
+	{
+		return;		// 产测模式下 CAN1 静默，仅环回测试帧(直接发送)有效
+	}
+
 	// 下线时，清空SwTxQueue
 	if (BatStatus.Bits.Sleep || BatStatus.Bits.PowerOff || BatStatus.Bits.ShutDown)
 	{

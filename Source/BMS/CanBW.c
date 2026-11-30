@@ -1128,22 +1128,25 @@ void BwCanBmsReceiveProcess(CanRxMessage RxMsg)
 
 /* ==================== CAN1/CAN2 环回自检 (产测) ==================== */
 /* 产测时将 CAN1 与 CAN2 短接, 下发 71 09 后依次验证:
- *   1) CAN1 发测试帧 -> CAN2 收到
- *   2) CAN2 发测试帧 -> CAN1 收到
- * 两步均通过才回复 71 09 00, 否则回复 71 09 01 */
+ *   1) CAN1 发测试帧 0x2A0 -> CAN2 收到
+ *   2) CAN2 回测试帧 0x2B0 -> CAN1 收到
+ *   3) CAN1 再回测试帧 0x2A0 -> CAN2 收到
+ * 三步均通过才回复 71 09 00, 否则回复 71 09 01 */
 
 #define CAN_LOOP_ID_1TO2        0x2A0u   /* CAN1->CAN2 帧 ID (CAN2 过滤器已接收 0x2A0) */
 #define CAN_LOOP_ID_2TO1        0x2B0u   /* CAN2->CAN1 帧 ID (CAN1 不过滤全收) */
 #define CAN_LOOP_TIMEOUT_CNT    50       /* 超时计数 50 x 10ms = 500ms */
 
-static const u8 CanLoopData1to2[8] = {0xA1, 0xB2, 0xC3, 0xD4, 0xE5, 0xF6, 0x07, 0x18};
-static const u8 CanLoopData2to1[8] = {0xB2, 0xA1, 0x4D, 0x5E, 0x6F, 0x70, 0x81, 0x92};
+static const u8 CanLoopData1to2[8]    = {0xA1, 0xB2, 0xC3, 0xD4, 0xE5, 0xF6, 0x07, 0x18};
+static const u8 CanLoopData1to2Rev[8] = {0x18, 0x07, 0xF6, 0xE5, 0xD4, 0xC3, 0xB2, 0xA1};   /* 第2帧: 字节反转 */
+static const u8 CanLoopData2to1[8]    = {0xB2, 0xA1, 0x4D, 0x5E, 0x6F, 0x70, 0x81, 0x92};
 
 typedef enum
 {
     CAN_LOOP_IDLE = 0,
-    CAN_LOOP_WAIT_CAN2,     /* 已发 CAN1->CAN2, 等待 CAN2 收到 */
+    CAN_LOOP_WAIT_CAN2,     /* 已发 CAN1->CAN2(第1帧), 等待 CAN2 收到 */
     CAN_LOOP_WAIT_CAN1,     /* 已发 CAN2->CAN1, 等待 CAN1 收到 */
+    CAN_LOOP_WAIT_CAN2_2,   /* 已发 CAN1->CAN2(第2帧), 等待 CAN2 收到 */
 } CanLoopStateE;
 
 static CanLoopStateE CanLoopState = CAN_LOOP_IDLE;
@@ -1151,14 +1154,21 @@ static u8  CanLoopCan2Ok = 0;
 static u8  CanLoopCan1Ok = 0;
 static u16 CanLoopTimer = 0;
 
+/* 环回结果供串口命令读取: 1=成功, 0=失败; 完成标志 */
+u8 CanLoopResult = 0;
+u8 CanLoopDone   = 0;
+
 static void CanLoopReply(u8 ack)
 {
     TxMsgNow.Data[2] = ack;
     TxMsgNow.DLC = 3;
     queue_push_back(BwTxQueue, &TxMsgNow);
+
+    CanLoopResult = (ack == BW_ACK_OK) ? 1 : 0;   /* 串口回复语义: 1=成功 0=失败 */
+    CanLoopDone   = 1;
 }
 
-static void CanLoopSend1to2(void)
+static void CanLoopSend1to2(const u8 *data)
 {
     CanTxMessage TxMsg;
 
@@ -1167,7 +1177,7 @@ static void CanLoopSend1to2(void)
     TxMsg.IDE   = CAN_ID_STD;
     TxMsg.RTR   = CAN_RTRQ_DATA;
     TxMsg.DLC   = 8;
-    memcpy(TxMsg.Data, CanLoopData1to2, 8);
+    memcpy(TxMsg.Data, data, 8);
     CAN_TransmitMessage(CAN1, &TxMsg);
 }
 
@@ -1188,7 +1198,9 @@ void CanLoopTestStart(void)
 {
     CanLoopCan2Ok = 0;
     CanLoopCan1Ok = 0;
-    CanLoopSend1to2();                      /* 第一步: CAN1 发测试帧给短接的 CAN2 */
+    CanLoopResult = 0;
+    CanLoopDone   = 0;
+    CanLoopSend1to2(CanLoopData1to2);       /* 第一步: CAN1 发第1帧 0x2A0(正向数据) */
     CanLoopState = CAN_LOOP_WAIT_CAN2;
     CanLoopTimer = CAN_LOOP_TIMEOUT_CNT;
 }
@@ -1219,6 +1231,27 @@ void CanLoopTestPoll(void)
         case CAN_LOOP_WAIT_CAN1:
             if (CanLoopCan1Ok == 1)
             {
+                CanLoopCan1Ok = 0;
+                CanLoopCan2Ok = 0;          /* 清残留，防止误判 */
+                CanLoopSend1to2(CanLoopData1to2Rev);    /* 第三步: CAN1 回发第2帧 0x2A0(字节反转) */
+                CanLoopState = CAN_LOOP_WAIT_CAN2_2;
+                CanLoopTimer = CAN_LOOP_TIMEOUT_CNT;
+            }
+            else if (CanLoopTimer > 0)
+            {
+                CanLoopTimer--;
+                if (CanLoopTimer == 0)
+                {
+                    CanLoopState = CAN_LOOP_IDLE;
+                    CanLoopReply(BW_ACK_FAIL);
+                }
+            }
+            break;
+
+        case CAN_LOOP_WAIT_CAN2_2:
+            if (CanLoopCan2Ok == 1)
+            {
+                CanLoopCan2Ok = 0;
                 CanLoopState = CAN_LOOP_IDLE;
                 CanLoopReply(BW_ACK_OK);
             }
@@ -1252,12 +1285,21 @@ u8 CanLoopTestCan1Rx(CanRxMessage *RxMsg)
 
 u8 CanLoopTestCan2Rx(CanRxMessage *RxMsg)
 {
-    /* CAN2 收到 CAN1 发来的环回帧 */
-    if ((RxMsg->StdId == CAN_LOOP_ID_1TO2) && (RxMsg->DLC == 8) &&
-        (0 == memcmp(RxMsg->Data, CanLoopData1to2, 8)))
+    /* CAN2 收到 CAN1 发来的环回帧: 第1帧(WAIT_CAN2)匹配正向数据, 第2帧(WAIT_CAN2_2)匹配字节反转数据 */
+    if ((RxMsg->StdId == CAN_LOOP_ID_1TO2) && (RxMsg->DLC == 8))
     {
-        CanLoopCan2Ok = 1;
-        return 1;
+        if ((CanLoopState == CAN_LOOP_WAIT_CAN2) &&
+            (0 == memcmp(RxMsg->Data, CanLoopData1to2, 8)))
+        {
+            CanLoopCan2Ok = 1;
+            return 1;
+        }
+        if ((CanLoopState == CAN_LOOP_WAIT_CAN2_2) &&
+            (0 == memcmp(RxMsg->Data, CanLoopData1to2Rev, 8)))
+        {
+            CanLoopCan2Ok = 1;
+            return 1;
+        }
     }
     return 0;
 }

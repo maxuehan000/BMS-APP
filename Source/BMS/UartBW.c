@@ -30,6 +30,7 @@
 #include "AfeModule.h"
 #endif
 #include "PowerCtrl.h"
+#include "CanBW.h"
 
 //#define FLASH_CRC_READ
 
@@ -44,6 +45,7 @@ volatile u8 Rx_Flag;           // UART接收到有效数据头标识
 volatile u8 Tx_Flag;           // UART接收到有效数据头标识
 volatile u8 UartCmdActFlag;         // UART需处理指令标识
 volatile u8 Uart_TimeoutCount;      // UART通信等待超时错误
+static u8 UartLoopPending;          // CAN1/CAN2环回测试异步待回复标志
 
 /*****************************************************************************
  函 数 名  : BwMemset
@@ -1072,6 +1074,22 @@ void FuncCalib(u8 RW_Flag)
 					UartBuf[6] = CalibFlag;
 				}
 				break;
+
+        case COMM_CAN_LOOP_TEST:  //CAN1/CAN2环回测试
+        {
+            if (IS_FACTORY_TEST_MODE())
+            {
+                CanLoopTestStart();         // 发起环回，完成后在 UartBwCtrl 里异步回复
+                UartLoopPending = 1;
+            }
+            else
+            {
+                UartBuf[5] = 1;
+                UartBuf[6] = 0;             // 非测试模式直接回复失败
+            }
+        }
+        break;
+
 	#ifndef AFE_MODEULE
         case COMM_K_CELL_VOL:                                       // No Use
         {
@@ -1471,6 +1489,35 @@ static  void UartTxExit(void)
     }
 }
 #endif
+
+/* 串口 CAN1/CAN2 环回测试异步回复 */
+static void UartLoopReply(void)
+{
+    u8 i;
+    u8 checksum = 0;
+
+    UartBuf[0] = DATA_END;              /* 0xF2 */
+    UartBuf[1] = ID_BMS;                /* 0x01 */
+    UartBuf[2] = ID_PC;                 /* 0x08 */
+    UartBuf[3] = FUNC_CALID;            /* 0x70 */
+    UartBuf[4] = COMM_CAN_LOOP_TEST;    /* 0x09 */
+    UartBuf[5] = 1;
+    UartBuf[6] = CanLoopResult;         /* 1=成功 0=失败 */
+
+    UartLen = 5 + UartBuf[5];
+    for (i = 1; i <= UartLen; i++)
+    {
+        checksum += UartBuf[i];
+    }
+    UartBuf[UartLen + 1] = checksum;
+    UartBuf[UartLen + 2] = DATA_HEAD;   /* 0xF1 */
+    UartLen += 3;
+
+    UartBmsStartSend((u8 *)UartBuf, UartLen);
+    UartLen = 0;
+    Rx_UartLen = 0;
+}
+
 /*****************************************************************************
  函 数 名  : UartCtrl
  功能描述  : 通讯模块总接口
@@ -1488,6 +1535,13 @@ void UartBwCtrl(void)
 //  UartIsTimeOut();        // message time out check
 
     UartCmdAct();           // BW protocol reply
+
+    /* CAN1/CAN2 环回测试完成 -> 异步回复结果 */
+    if (UartLoopPending && CanLoopDone)
+    {
+        UartLoopPending = 0;
+        UartLoopReply();
+    }
 }
 
 /*****************************************************************************
@@ -1581,6 +1635,12 @@ void UartCmdAct(void)
 	#endif
         default:
             break;
+    }
+
+    if (UartLoopPending)                    /* 环回测试异步：本轮不回复，等结果 */
+    {
+        UartCmdActFlag = 0;
+        return;
     }
 
     UartLen = 5 + UartBuf[5];

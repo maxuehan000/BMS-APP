@@ -33,3 +33,7 @@ uv4.log.lock
 # Local temporary / debug files
 _*.txt
 _*.py
+
+# Workspace notes / review reports
+AGENTS.md
+输出/
