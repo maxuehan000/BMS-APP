@@ -697,9 +697,9 @@ void PowerOffCtrl(void)
         !VLOCK_IN() &&                 /* 按键未按下 */
         !BatStatus.Bits.ChgPlugin)     /* 充电枪不在位 */
     {
-        if (++unifiedExitTimer >= (3000/TIMEBASE_LOOP))	/* 3s 去抖 */
+        if (++unifiedExitTimer >= (IS_FACTORY_TEST_MODE() ? (60000/TIMEBASE_LOOP) : (3000/TIMEBASE_LOOP)))	/* 测试模式60s/正常3s 去抖 */
         {
-            unifiedExitTimer = (3000/TIMEBASE_LOOP);
+            unifiedExitTimer = (IS_FACTORY_TEST_MODE() ? (60000/TIMEBASE_LOOP) : (3000/TIMEBASE_LOOP));
             BatStatus.Bits.KeyOn = 0;
             if(!BatStatus.Bits.PowerOff)
             {

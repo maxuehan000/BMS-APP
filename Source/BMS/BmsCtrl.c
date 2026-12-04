@@ -3,7 +3,9 @@
 //#include "Key.h"
 #include "board.h"
 //////////////////////////////////////////////////
-#define PRE_DIS_DELAY					50  //50 		// 50*10 = 500ms
+#define PRE_DIS_DELAY					50  //50 		// 50*10 = 500ms (已废弃, 预放转主放改由 PRE_DIS_TIMEOUT/VOL_RATIO 控制)
+#define PRE_DIS_TIMEOUT					150		// 100*10 = 1s 预充超时
+#define PRE_DIS_VOL_RATIO				70		// VolPack>=VolStack*60% 开主放
 #define PRE_DIS_SHORT_CUR				600		// 0.6A
 #define PACK_VOL_ERR					5000	// 5.0V
 #define BMS_CUR_DET						30 		// 30*10 = 300ms
@@ -191,6 +193,7 @@ void BmsMosCheck(void)
 			case 0:
 				/* 预放开启 */
 				BatStatus.Bits.PDmos = 1;
+				PRE_DIS_ON();
 				BatStatus.Bits.Dmos = 0;
 				if(PreDisTimer < 2)							// 前20ms不检测
 				{
@@ -219,23 +222,38 @@ void BmsMosCheck(void)
 				if(ReadMtOutputState() == 1)				// 检测到外部已开启放电,直接转主放电Mos
 				{
 					BatStatus.Bits.Dmos = 1;				// 开启主放Mos
-					PreDisTimer = PRE_DIS_DELAY;
+					PreDisTimer = 0;
+					PreDisStep = 1;
+					break;
 				}
 				
 				PreDisTimer++;
-				if(PreDisTimer > PRE_DIS_DELAY)
+				
+				/* 预放电压判断: P+电压(VolPack)达到电池电压(VolStack)的95%即开主放 */
+				if(BatData.VolPack >= (BatData.VolStack * PRE_DIS_VOL_RATIO / 100))
 				{
 					PreDisStep = 1;
-//					PreDisShortCnt1 = 0;
+					PreDisTimer = 0;
+				}
+				/* 预充超时: 超过800ms仍未达95%电压,判定预充超时 */
+				else if(PreDisTimer > PRE_DIS_TIMEOUT)
+				{
+					BatStatus.Bits.DisSC = 1;
+					BatStatus.Bits.PDmos = 0;
+		PRE_DIS_OFF();
+					BatStatus.Bits.Dmos = 0;
+					PreDisStep = 0;
+					PreDisTimer = 0;
 				}
 				break;
 
 			case 1:
 				/* 先保持主放Mos和预放Mos都开启100ms */
 				BatStatus.Bits.PDmos = 1;
+				PRE_DIS_ON();
 				BatStatus.Bits.Dmos = 1;
 				PreDisTimer++;
-				if(PreDisTimer > PRE_DIS_DELAY + 10)
+				if(PreDisTimer > 10)
 				{
 					PreDisStep = 2;
 					PreDisTimer = 0;
@@ -245,6 +263,7 @@ void BmsMosCheck(void)
 			case 2:
 				/* 延迟100ms后关预放Mos,维持主放Mos开 */
 				BatStatus.Bits.PDmos = 0;
+				PRE_DIS_OFF();
 				BatStatus.Bits.Dmos = 1;
 				break;
 
@@ -252,6 +271,7 @@ void BmsMosCheck(void)
 				PreDisStep = 0;
 				PreDisTimer = 0;
 				BatStatus.Bits.PDmos = 0;
+				PRE_DIS_OFF();
 				BatStatus.Bits.Dmos = 0;
 				break;
 		}
@@ -261,6 +281,7 @@ void BmsMosCheck(void)
 		PreDisStep = 0;
 		PreDisTimer = 0;
 		BatStatus.Bits.PDmos = 0;
+				PRE_DIS_OFF();
 		BatStatus.Bits.Dmos = 0;
 //		PreDisShortCnt1 = 0;
 	}

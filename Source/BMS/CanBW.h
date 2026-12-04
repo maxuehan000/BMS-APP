@@ -95,6 +95,7 @@
 #define COMM_CALIB_DIS_CURRENT          0x03
 #define COMM_CALIB_ZERO_CURRENT         0x06
 #define COMM_CALIB_CHARGER_VOL			0x07
+#define COMM_CALIB_VPACK_VOL            0x08                // P+电压(PACK端)校准
 #define COMM_CAN_LOOP_TEST              0x09                // CAN1/CAN2 环回自检
 #define COMM_K_TOTAL_VOL                0x10                // 读取电芯总电压校准K值
 #define COMM_K_CELL_VOL                 0x11                // 读取各节电芯电压校准K值

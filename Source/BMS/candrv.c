@@ -268,16 +268,13 @@ void CanCtrl(void)
         {
             canDbg10msCnt = 0;
 
-            if (!IS_FACTORY_TEST_MODE())    // 产测模式下 CAN2 不发调试帧
-            {
 #ifdef CAN2_TEST_FRAME
-                Can2TestFrameSend();
+            Can2TestFrameSend();
 #endif
 
 #ifdef CAN2_DBG_DATA_FRAME
-                DbgDataFrameSend();
+            DbgDataFrameSend();
 #endif
-            }
         }
 
 		if(BatStatus.Bits.PowerOff == 1) //关机不处理发送CAN数据
@@ -285,10 +282,7 @@ void CanCtrl(void)
 				
         MtCanReceiveProcess();
         CanLoopTestPoll();
-        if (!IS_FACTORY_TEST_MODE())    // 产测模式下 CAN2 静默，仅环回测试帧(直接发送)有效
-        {
-            MTCanCtrl();
-            MtCanTransmitProcess();
-        }
+        MTCanCtrl();
+        MtCanTransmitProcess();
     }
 }

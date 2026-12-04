@@ -158,17 +158,22 @@ static void FuncProduce(void)
 		case COMM_HW_VER:
 		{
 			if ((MultiMsg==0) && (RxMsgNow.Data[2]==0))
-        	{
-        		TxMsgNow.Data[0] = FunCode|(0<<1);
-    			memcpy((u8 *)&TxMsgNow.Data[2], HW_VERSION, BW_PAYLOAD_LEN);
-    			TxMsgNow.DLC = 8;   
-    			queue_push_back(BwTxQueue, &TxMsgNow);
-    			
-    			TxMsgNow.Data[0] = FunCode|(1<<1);
-        		memcpy((u8 *)&TxMsgNow.Data[2], HW_VERSION+BW_PAYLOAD_LEN, BW_PAYLOAD_LEN);
-        		TxMsgNow.DLC = 8;
-        		queue_push_back(BwTxQueue, &TxMsgNow);
-        	}
+			{
+				TxMsgNow.Data[0] = FunCode|(0<<1);
+				memcpy((u8 *)&TxMsgNow.Data[2], HW_VERSION, BW_PAYLOAD_LEN);
+				TxMsgNow.DLC = 8;
+				queue_push_back(BwTxQueue, &TxMsgNow);
+
+				TxMsgNow.Data[0] = FunCode|(1<<1);
+				memcpy((u8 *)&TxMsgNow.Data[2], HW_VERSION+BW_PAYLOAD_LEN, BW_PAYLOAD_LEN);
+				TxMsgNow.DLC = 8;
+				queue_push_back(BwTxQueue, &TxMsgNow);
+
+				TxMsgNow.Data[0] = FunCode|(2<<1);
+				memcpy((u8 *)&TxMsgNow.Data[2], HW_VERSION+BW_PAYLOAD_LEN*2, 1);
+				TxMsgNow.DLC = 3;
+				queue_push_back(BwTxQueue, &TxMsgNow);
+			}
 		}
 		break ;
 
@@ -306,6 +311,18 @@ static void FuncVoltage(void)
             TxMsgNow.Data[3] = (u8)(BatData.VolTotal>>16);
             TxMsgNow.Data[4] = (u8)(BatData.VolTotal>>8);
             TxMsgNow.Data[5] = (u8)BatData.VolTotal;
+            TxMsgNow.DLC = 6;
+            queue_push_back(BwTxQueue, &TxMsgNow);
+        }
+        break;
+
+        // 读取P+端电压(VPACK)
+        case COMM_PACK_VOL:
+        {
+            TxMsgNow.Data[2] = (u8)(BatData.VolPack>>24);
+            TxMsgNow.Data[3] = (u8)(BatData.VolPack>>16);
+            TxMsgNow.Data[4] = (u8)(BatData.VolPack>>8);
+            TxMsgNow.Data[5] = (u8)BatData.VolPack;
             TxMsgNow.DLC = 6;
             queue_push_back(BwTxQueue, &TxMsgNow);
         }
@@ -952,7 +969,31 @@ static void FuncCalib(void)
         break;
 
         // CAN1/CAN2 环回自检 (协议 71 09 -> 71 09 00/01)
-        case COMM_CAN_LOOP_TEST:
+                // P+电压(PACK端)校准 (协议 71 08 -> 71 08 00/01)
+        case COMM_CALIB_VPACK_VOL:
+        {
+            if (IS_FACTORY_TEST_MODE())
+            {
+                CalibFlag = CalibPackVol((u8 *)(&RxMsgNow.Data[2]));
+            }
+            else
+            {
+                CalibFlag = 0;
+            }
+            if (CalibFlag == 1)
+            {
+                TxMsgNow.Data[2] = BW_ACK_OK;
+            }
+            else
+            {
+                TxMsgNow.Data[2] = BW_ACK_FAIL;
+            }
+            TxMsgNow.DLC = 3;
+            queue_push_back(BwTxQueue, &TxMsgNow);
+        }
+        break;
+
+case COMM_CAN_LOOP_TEST:
         {
             if (IS_FACTORY_TEST_MODE())
             {

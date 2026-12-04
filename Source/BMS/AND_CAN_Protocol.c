@@ -356,7 +356,7 @@ void SL_CanBmsMsgTransmit(BMS_STD_E index)
 			
 			data8 = 0;
 			
-			if(BatStatus.Bits.PDmos && AfeStatus.Bits.PDSG_EN)
+			if(BatStatus.Bits.PDmos)				// predischarge now driven by PB1 (PRE_DIS_ON), not AFE PDSG
 			{
 				data8 +=1;
 			}
@@ -976,11 +976,6 @@ void AndCanTransmitProcess(void)
 {
 	CanTxMessage QueueMsg;
 
-	if (IS_FACTORY_TEST_MODE())
-	{
-		return;		// 产测模式下 CAN1 静默，仅环回测试帧(直接发送)有效
-	}
-
 	// 下线时，清空SwTxQueue
 	if (BatStatus.Bits.Sleep || BatStatus.Bits.PowerOff || BatStatus.Bits.ShutDown)
 	{
@@ -992,8 +987,7 @@ void AndCanTransmitProcess(void)
 		AndCanInfo.TxPeriodTimer[5] = 0;
 	}
 	else if ( /*(AndCanInfo.BroadCaseTimer > 0)
-			 &&*/ (0 == IS_FACTORY_TEST_MODE())
-			 && (0 == BMS_IS_UPGRADING()) )
+			 &&*/ (0 == BMS_IS_UPGRADING()) )
 	{
 		if (AndCanInfo.TxPeriodTimer[1] > 300/TIMEBASE_LOOP)		// 200mS定时发送帧
 		{

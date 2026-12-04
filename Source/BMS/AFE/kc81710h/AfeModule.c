@@ -71,7 +71,7 @@ void MosStatusFlush(void)
 	AfeStatus.Bytes.Status4 = qcgChip.status[4];
 	
 	BatStatus.Bits.AfeDsg = 0;
-	if(AfeStatus.Bits.DSG_EN || AfeStatus.Bits.PDSG_EN)
+	if(AfeStatus.Bits.DSG_EN || BatStatus.Bits.PDmos)		// predischarge via PB1
 	{
 		BatStatus.Bits.AfeDsg = 1;
 	}
@@ -144,7 +144,7 @@ void AfeFetCtrl(void)
 {
 	volatile u8 FetCmd = 0;
 	static u8 LastCmd = 0xFF;		// make sure do one time while enter this fuction first
-	static u8 predisflag = 0;
+
 	
 	if(MtBmsAllow.bit.DisMosAllow)
     {
@@ -178,23 +178,7 @@ void AfeFetCtrl(void)
 		}
 	}
 
-	// 预放电配置
-	if(BatStatus.Bits.PDmos && MtBmsAllow.bit.DisMosAllow)
-	{
-		if(predisflag == 0)
-		{
-			predisflag = 1;
-			kc81710h_pdsg_timeout_set(800/KC81710H_PDSG_TIME_TICK);	// 800ms 预放电超时(÷16ms/节拍)
-		}
-	}
-	else
-	{
-		if(predisflag == 1)
-		{
-			kc81710h_pdsg_timeout_set(0);
-		}
-		predisflag = 0;
-	}
+	// (pre-discharge moved to PB1 GPIO via PRE_DIS_ON/OFF in BmsMosCheck; AFE PDSG removed)
 	
 //	MosStatusFlush();
 	fetchangeflushstatus(FetCmd);
@@ -519,7 +503,7 @@ void AfeInfoUpdata(void)
 	AfeStatus.Bytes.Status4 = qcgChip.status[4];
 	
 	BatStatus.Bits.AfeDsg = 0;
-	if(AfeStatus.Bits.DSG_EN || AfeStatus.Bits.PDSG_EN)
+	if(AfeStatus.Bits.DSG_EN || BatStatus.Bits.PDmos)		// predischarge via PB1
 	{
 		BatStatus.Bits.AfeDsg = 1;
 	}

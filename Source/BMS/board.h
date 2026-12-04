@@ -178,6 +178,9 @@ extern "C" {
 #define OPA_BIAS_OFF()					{GPIO_ResetBits(OPA_BIAS_Port, OPA_BIAS_Pin);}
 #define OPA_BIAS_ON()					{GPIO_SetBits(OPA_BIAS_Port, OPA_BIAS_Pin);} 
 
+#define PRE_DIS_OFF()					{GPIO_ResetBits(PRE_DIS_Port, PRE_DIS_Pin);}
+#define PRE_DIS_ON()					{GPIO_SetBits(PRE_DIS_Port, PRE_DIS_Pin);}
+
 #define BAT_POW_OFF()					{GPIO_ResetBits(CAN_PWR_Port, CAN_PWR_Pin);}
 #define BAT_POW_ON()					{GPIO_SetBits(CAN_PWR_Port, CAN_PWR_Pin);} 
 
