@@ -37,3 +37,6 @@ _*.py
 # Workspace notes / review reports
 AGENTS.md
 输出/
+
+# TSD 解密镜像与临时中间文件
+temp/
