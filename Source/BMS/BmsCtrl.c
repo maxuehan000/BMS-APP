@@ -290,7 +290,11 @@ void BmsMosCheck(void)
 	{
 		BatStatus.Bits.Dmos = 1;
 	}
-	if ((BmsGetWorkMode() == BMS_WORK_DSG) && BatStatus.Bits.Dis)	// 放电时，强制开充电Mos
+	if (IS_FACTORY_TEST_MODE() && (BatStatus.Bits.ChgOV == 0))	// 厂测模式且未过充时开充电Mos
+	{
+		BatStatus.Bits.Cmos = 1;
+	}
+	else if ((BmsGetWorkMode() == BMS_WORK_DSG) && BatStatus.Bits.Dis)	// 放电时，强制开充电Mos
 	{
 		BatStatus.Bits.Cmos = 1;
 	}

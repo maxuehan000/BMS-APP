@@ -511,6 +511,17 @@ void FuncVoltage(void)
             UartBuf[9] = (u8)BatData.VolTotal;                      // 数据2# 总电压低位
         }
         break;
+
+        // 读取P+端电压值(VPACK)
+        case COMM_PACK_VOL:
+        {
+            UartBuf[5] = 4;                                         // 数据长度 4
+            UartBuf[6] = (u8)(BatData.VolPack>>24);                                         // 数据1# P+端电压高位
+            UartBuf[7] = (u8)(BatData.VolPack>>16);                                         // 数据2# P+端电压次高位
+            UartBuf[8] = (u8)(BatData.VolPack>>8);                                        // 数据3# P+端电压次低位
+            UartBuf[9] = (u8)BatData.VolPack;                       // 数据4# P+端电压低位
+        }
+        break;
 #if 0
         // 读取单节电芯电压值
         case COMM_SINGLE_VOL:
