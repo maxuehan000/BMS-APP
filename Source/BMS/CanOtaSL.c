@@ -18,6 +18,7 @@
 ******************************************************************************/
 
 #include "board.h" 
+void OtaSlAbortCmd(s8 err);	/* fwd decl: defined later; avoids implicit-declaration warning */
 
 
 #define SL_OTA_BUF_LEN (2048)
@@ -162,6 +163,12 @@ void OtaSlVarInit(void)
 void OtaSlWriteFlash(u8 page)
 {
 	HwClrWdt();
+	/* C4: image size/address must stay within update partition */
+	if((OtaSlFileWrSize + SL_OTA_BUF_LEN) > UPDATE_FILE_MAX_LEN)
+	{
+		OtaSlAbortCmd(FAIL_IMAGE_ERROR);
+		return;
+	}
 	HwDataUnlock();
 	
 	if(page == 0)  					// A Buf写入完成
@@ -366,6 +373,12 @@ void OtaSlReceiveDecode(void)
 				}
 		    	
 				
+				/* C4: image size non-zero and within update partition */
+				if(RxFotaHeader.img_size == 0 || RxFotaHeader.img_size > UPDATE_FILE_MAX_LEN)
+				{
+					OtaSlAbortCmd(FAIL_IMAGE_ERROR);
+					return;
+				}
 				if(false)//RxFotaHeader.fw_ident[11] != DataFlashAtOnceSave.HwCode[0] ||  RxFotaHeader.fw_ident[12] != DataFlashAtOnceSave.HwCode[1])
 				{
 					OtaSlAbortCmd(FAIL_IMAGE_ERROR);
@@ -385,6 +398,13 @@ void OtaSlReceiveDecode(void)
 					PreSeq = RxHdr.seq;
 					
 					rev_datalen = RxHdr.len;
+					/* C3: frame length must fit within rx buffer (data starts at [10]) */
+					if(rev_datalen > (sizeof(OtaRxPack) - 10))
+					{
+						OtaSlAbortCmd(FAIL_TRANSPORT_ERROR);
+						OtaSlVarInit();
+						return;
+					}
 					next_datalen = 0;
 					
 					if(wDataIndex + rev_datalen <= SL_OTA_BUF_LEN)

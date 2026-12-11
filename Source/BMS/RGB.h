@@ -17,6 +17,7 @@ extern void RGBLowBattery(void);
 extern void RGBAllGreen(void);
 extern void RGBSocDisplay(u8 soc);
 extern void NewRGBOneUpdata(u8 idx, u8 r, u8 g, u8 b);
+extern u8 ReadAddrConflict(void);   /* multiCan: =1 检测到并包地址冲突 */
 
 /* ==================== LED 触发状态枚举 (串口调试打印用) ==================== */
 typedef enum
@@ -31,6 +32,7 @@ typedef enum
     LED_SOC         = 7,   /* 工作/SOC 电量显示 -> 绿灯 1~4 颗            */
     LED_IDLE        = 8,   /* 空闲/休眠 -> 全灭                           */
     LED_LOW_SOC     = 9,   /* 低电量(SOC<15%) -> 单颗绿灯快闪 2Hz         */
+    LED_ADDR_CONFLICT= 10,  /* 并包地址冲突 -> 紫色快闪 2Hz              */
 } LedTrigger_E;
 
 extern u8 gLedTrigger;     /* 当前 LED 触发状态 (值见 LedTrigger_E) */

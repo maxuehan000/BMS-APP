@@ -731,6 +731,33 @@ void SL_CanChgMsgTransmit(void)
 }
 
 
+#if 0	// 屏蔽 CAN1 CAN2 状态上报帧(0x3B0+addr)
+/* V1.3 CAN1标准帧: 上报本包CAN2(并包)通信状态, ID=0x3B0+addr */
+void SL_CanMtStateMsgTransmit(void)
+{
+	u8 MyId = 0;
+	CanTxMessage TxMsg = {0};
+
+	MyId = MultiCanAddr();
+	TxMsg.IDE   = CAN_ID_STD;
+	TxMsg.RTR   = CAN_RTRQ_DATA;
+	TxMsg.StdId = 0x3B0 + MyId;			// CAN2并包通信状态上报帧
+	TxMsg.DLC   = 8;
+
+	TxMsg.Data[0] = ReadMtOkMark();			// CAN2握手: 0未广播/0x5A已广播/0x5B已收到对端两次数据=通信上
+	TxMsg.Data[1] = BatStatus.Bits.CanErr;		// CAN2通信异常标志(1=异常)
+	TxMsg.Data[2] = ReadOtherBatMsgSeen();		// 是否收到过对端报文(0x5A=收到过对端包)
+	TxMsg.Data[3] = ReadSingleBatFlag();		// 单包模式(1=未识别到并包对端)
+	TxMsg.Data[4] = MyId;						// 本包并包地址
+	TxMsg.Data[5] = ReadAddrConflict();		// 地址冲突标志
+	TxMsg.Data[6] = (ReadIsMaxBatFlag()<<1) | ReadIsMinBatFlag();	// 身份: bit1高压 bit0低压
+	TxMsg.Data[7] = ChgOpenSrc;				// 最后开充电MOS触发源(0无)
+
+	queue_push_back(AndTxQueue, &TxMsg);
+}
+
+#endif
+
 void SlCanBmsReceiveProcess(void)
 {
 	u8 cmd = 0;
@@ -998,6 +1025,7 @@ void AndCanTransmitProcess(void)
 			SL_CanBmsMsgTransmit(STD_BMS_INFO2);
 			SL_CanBmsMsgTransmit(STD_BMS_INFO3);
 			SL_CanBmsMsgTransmit(STD_BMS_INFO4);
+			// 屏蔽 CAN1 状态帧: SL_CanMtStateMsgTransmit();
 
 #if 1
 			/* V1.1 充电器通讯: 超时处理 */

@@ -812,6 +812,19 @@ void ChgMosAbleUpdate(void)
 *****************************************************************************/
 u8 ChgStopFlag(void)
 {
+	/* 并包身份确认门控: CAN2 已收到对端报文(存在对端电池包)时,
+	 * 必须等握手指令(MT_OkMark==0x5b, 连续两次有效对端数据)确定并包身份后才能开充电MOS,
+	 * 防止低压包后上电、先采样到 P+ 高压误判"充电器插入"、又尚未握手确认身份时提前开充电MOS,
+	 * 与高压包经功率总线形成对充(短路)环流。地址冲突同样禁止。
+	 * 真单包(从未收到对端报文)不受此门限制, 单包充电器充电不受影响。 */
+	if(ReadOtherBatMsgSeen())
+	{
+		if(ReadMtOkMark() != 0x5b || ReadAddrConflict())
+		{
+			return 1;
+		}
+	}
+
 	if(!BatStatus.Bits.ChgPlugin)    // 本包无充电器：单包 或 并包中无任何包有充电器时禁止充电；并包且对端有充电器时放行(参与双充)
 	{
 		if(ReadSingleBatFlag() || !ReadOtherChgPluginState())

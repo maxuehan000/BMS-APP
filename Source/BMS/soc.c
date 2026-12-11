@@ -468,7 +468,8 @@ void SocInit(void)
     SocCtr.OcvWait = 0;
 
     /* 此处以FCC数值范围作为判断数据是否存放，建议可使用校验等方式处理 */
-    if((DataFlashPowerDownSave.Soc.Fcc < CAPACITY_ERR_MIN) || (DataFlashPowerDownSave.Soc.Fcc > CAPACITY_ERR_MAX))
+    if((DataFlashPowerDownSave.Soc.Fcc < CAPACITY_ERR_MIN) || (DataFlashPowerDownSave.Soc.Fcc > CAPACITY_ERR_MAX)
+     || (DataFlashPowerDownSave.Soc.Soh < 60) || (DataFlashPowerDownSave.Soc.Soh > 100))	/* 新增: Soh越界(未初始化/残留0)也判定数据无效, 重新初始化 */
     {
         /* no valid data, use default configuration */
 #ifdef USE_FROZEN_CAPACITY

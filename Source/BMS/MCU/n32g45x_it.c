@@ -45,6 +45,9 @@
 
 void FailSafePOR(void)
 {
+	/* C2: fatal exception safe shutdown - close MOS (best-effort, no dead-wait) then software reset */
+	AfeSetMosfet(0);
+	HwMcuReset();
 }
 
 #define TICK_1S_CNT				1000

@@ -191,6 +191,7 @@ void BmsMosCheck(void)
 		switch(PreDisStep)
 		{
 			case 0:
+
 				/* 预放开启 */
 				BatStatus.Bits.PDmos = 1;
 				PRE_DIS_ON();
@@ -312,6 +313,19 @@ void BmsMosCheck(void)
 		if(MtBmsAllow.bit.QUICKChgMos && BatStatus.Bits.DisSC==0)
 		{
 				BatStatus.Bits.Cmos = 1;                        	// 快开充电mos
+		}
+	}
+
+	if(ReadAddrConflict())                                     	// 并包地址冲突: 禁止开充电MOS
+	{
+		BatStatus.Bits.Cmos = 0;
+	}
+
+	if(ReadOtherBatMsgSeen())								// CAN2已见到对端包: 并包身份未确认/地址冲突时兜底强制关充电MOS
+	{
+		if(ReadMtOkMark() != 0x5b || ReadAddrConflict())
+		{
+			BatStatus.Bits.Cmos = 0;						// 覆盖放电模式强制开Cmos等一切路径, 防止高压包对低压包对充
 		}
 	}
 }

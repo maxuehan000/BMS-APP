@@ -269,7 +269,7 @@ u8 PowerLowCheck(void)
 		return 0;
 	}
 
-	if (BatStatus.Bits.KeyLed == 1)
+	if (BatStatus.Bits.Active == 1)
 	{
 		return 0;
 	}

@@ -108,8 +108,8 @@ extern "C" {
 #define AFE_INT_Pin				GPIO_PIN_8
 
 ////////////////////////////////////////////////////////
-#define OVP_CK_Port				GPIOC
-#define OVP_CK_Pin				GPIO_PIN_0
+//#define OVP_CK_Port				GPIOC
+//#define OVP_CK_Pin				GPIO_PIN_0
 
 #define LED_PWM_Port			GPIOA
 #define LED_PWM_Pin				GPIO_PIN_1
@@ -225,8 +225,8 @@ extern "C" {
 #define TEST_PIN_OFF()					0
 
 #define AFE_ALNT_EXIT_PORT_SOURCE		GPIOC_PORT_SOURCE
-#define AFE_ALNT_EXIT_PIN_SOURCE		GPIO_PIN_SOURCE6
-#define AFE_ALNT_EXIT_LINE				EXTI_LINE6
+#define AFE_ALNT_EXIT_PIN_SOURCE		GPIO_PIN_SOURCE8
+#define AFE_ALNT_EXIT_LINE				EXTI_LINE8
 #define AFE_ALNT_EXIT_TRIGGER			EXTI_Trigger_Falling
 #define AFE_ALNT_EXIT_IRQn				EXTI9_5_IRQn
 

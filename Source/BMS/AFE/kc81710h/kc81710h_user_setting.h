@@ -108,13 +108,13 @@
 
 // =============================== CFG5 (0x59) ================================
 // 字段定义
-#define KC81710H_SCD_DELAY                      5       // SCD_DLY：416us
+#define KC81710H_SCD_DELAY                      5       // SCD_DLY：355us
 #define KC81710H_SCD_TH_DATA                    2       // SCD_TH：60mV ≈ 181.8A
 #define KC81710H_OTCR_HYS_DATA                  15      // OTCR_HYS：1.05kΩ（恢复52°C）
 #define KC81710H_OTDR_HYS_DATA                  15      // OTDR_HYS：0.95kΩ（恢复~53°C）
 
 /* 位域说明
-   [15:12] SCD_DLY[3:0]  放电短路延时, 约 50~1000us, 步长 61us    → 6 = 416us
+   [15:12] SCD_DLY[3:0]  放电短路延时, 约 50~1000us, 步长 61us    → 5 = 355us
    [11:8]  SCD_TH[3:0]   放电短路阈值, 范围 20~320mV, 步长 20mV   → 2 = 60mV
    [7:4]   OTCR_HYS[3:0] 退出OTC滞回=(0.3k+OTCR_HYS*0.05k), 步长0.05k, 全0=无OTC → 15 = 1.05kΩ
    [3:0]   OTDR_HYS[3:0] 退出OTD滞回=(0.2k+OTDR_HYS*0.05k), 步长0.05k, 全0=无OTD → 15 = 0.95kΩ
@@ -230,7 +230,7 @@
 #define KC81710H_HW_SLEEP_CTRL                  0       // 不支持睡眠
 #define KC81710H_VADC_TS_LSB                    1       // 温度ADC 16bit
 #define KC81710H_VMCU2_SEL                      0       // VMCU2=3.3V
-#define KC81710H_IDLE_TH_DATA                   13       // 空闲~101.6uV
+#define KC81710H_IDLE_TH_DATA                   13       // 空闲~211uV
 
 /* 位域说明
    [15]    CFG_LOCK       1=锁定0x24~0x2F不可修改; 0=可修改          → 0
@@ -241,7 +241,7 @@
    [7:6]   HW_SLEEP_CTRL[1:0] 00=不支持睡眠, 01=Deep Sleep, 10/11=Normal Sleep → 0 = 不支持
    [5]     VADC_TS_LSB    0=温度通道14位; 1=16位精度                 → 1
    [4]     VMCU2_SEL      0=VMCU2输出3.3V; 1=输出5V                  → 0
-   [3:0]   IDLE_TH[3:0]   空闲电流阈值, 范围 7.8125~242.1875uV, 步长15.625uV → 6 = ~101.6uV
+   [3:0]   IDLE_TH[3:0]   空闲电流阈值, 范围 7.8125~242.1875uV, 步长15.625uV → 13 = ~211uV
 */
 
 

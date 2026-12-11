@@ -66,12 +66,14 @@ static u32 Ucidcrc[CRCGROUPNUM][2];
 static u8 CurrentCrc;    /*4组唯一码的校验码，优先第一组，有重叠则++*/
 
 static u8 MyAddr;
+static u8 AddrConflictMark;   /* =1 检测到并包地址冲突(同地址) */
 
 static u8 BroadcastCount,BroadcastMark;      /*每次广播需要重新接收*/
 static u32 MtBmsBroadcastAddr[BROADCASTMAXNUM][2];/*广播的地址*/
 static u16 BroadcastDelay;         /*广播延迟*/
 
 static u8 MT_OkMark; 			/*并包获取地址成功标志*/
+static u8 OtherBatMsgSeen = 0;	/*曾收到过对端电池包有效数据帧(标准地址帧 i>0), 用于区分"真单包"与"并包握手未完成"*/
 static u8 Mt_Output = 0;		/*有外部的包已经开启放电Mos	*/
 static u8 Mt_ChgPlugin = 0;		/*有外部的包检测到充电器在*/
 static u8 OtherChgPlugin = 0;	/*任意对端包检测到充电器在(低压包识别总线充电器参与双充)*/
@@ -197,6 +199,7 @@ void MyMtCanAddrSet(void)
 void BroadcastMessage(CanRxMessage *RxMsg)
 {/*广播信息及地址信息处理，判断重复接收和地址重叠则丢弃并更换*/
     static u8 delayaddrsamereset;
+    static u8 addrConflictTimeout; /* 地址冲突消除倒计时: 连续收到非冲突地址帧则清除冲突标志 */
     u8 i;
     u32 candata1,candata2;
     i=(*RxMsg).StdId&0x0f;
@@ -205,24 +208,19 @@ void BroadcastMessage(CanRxMessage *RxMsg)
         #ifdef SAMEADDR_RESET
         if(i == MyAddr||MyAddr>MAX_MT_NUM)
         {/*有重复地址，则需要重启广播*/
+            AddrConflictMark = 1;   /* 地址冲突: 禁止开充电MOS + 紫色闪烁 */
+            addrConflictTimeout = 0;
             if(delayaddrsamereset++>SAMEADDCHECKRESETDELAY) /*50ms*10*/
             {
                 BroadcastCount = 0;
                 BroadcastDelay = 0;
-                #ifdef UART_DEBUG
-                UartSendStr("[MT] ADDR CONFLICT same=");
-                UartSendStrData(i, 10);
-                UartSendStr(" addr=");
-                UartSendStrData(MyAddr, 10);
-                UartSendStr("\r\n");
-                #endif
-                #ifndef ADDRDEFINE
-                MyAddr = 0;
-                #endif
             }
             return;
         }
         #endif
+        /*无冲突地址, 连续收到则倒计时消除冲突标志(SAMEADDR_RESET关闭时AddrConflictMark恒为0,无副作用)*/
+        if(AddrConflictMark && ++addrConflictTimeout>MTBMSDATADELAY)
+            AddrConflictMark = 0;
         /*数据接收解码处理*/
         ////////////////////////////////////////////////////////////////////
         if(i<=MAX_MT_NUM)
@@ -231,7 +229,8 @@ void BroadcastMessage(CanRxMessage *RxMsg)
             {
                 MT_OkMark=0x5b;
             }
-            MtBmsDataDelay[i-1]=MTBMSDATADELAY;//(*RxMsg).ExtId&0xff;
+                        OtherBatMsgSeen = 0x5a;                    /*曾收到对端有效数据帧: 存在对端电池包*/
+MtBmsDataDelay[i-1]=MTBMSDATADELAY;//(*RxMsg).ExtId&0xff;
             memcpy((u8*)&MtBmsData[i-1],RxMsg->Data,8);
         }
         ////////////////////////////////////////////////////////////////////
@@ -624,6 +623,7 @@ void CheckCanOffLine(void)
             #endif
             BatStatus.Bits.CanErr=1;
             MT_OkMark = 0;
+            OtherBatMsgSeen = 0;
             for(u8 i=0;i<MAX_MT_NUM;i++)
                 MtBmsDataDelay[i]=0;
             /*用于休眠时判断如何补偿soc及进入休眠的电流条件*/
@@ -1513,6 +1513,7 @@ void HandleCompCur(unionmultiCondition  *pmultiCondition);
 void CheckSingleMosOnMarkToClr(void);
     CheckSingleMosOnMarkToClr();/*单包开mos标志清除判断*/
 
+#if 0	// 屏蔽并包调试帧(0x1F0)与充电MOS调试帧(0x1F8), 仅保留并包帧0x1A0
     /* 并包调试帧 0x1F0+MyAddr(0x1F1/0x1F2): 无串口环境下周期(50ms)广播并包关键状态, 供CAN工具观测 */
     {
         static u8 mtDbgCanCnt = 0;
@@ -1549,8 +1550,26 @@ void CheckSingleMosOnMarkToClr(void);
                 dbgMsg.Data[7] = (u8)((opacur10 >> 8) & 0xFF);
             }
             queue_push_back(MtTxQueue, &dbgMsg);
+
+            {
+                CanTxMessage chgDbgMsg = {0};
+                chgDbgMsg.StdId = 0x1F8;
+                chgDbgMsg.IDE = CAN_ID_STD;
+                chgDbgMsg.RTR = CAN_RTRQ_DATA;
+                chgDbgMsg.DLC = 8;
+                chgDbgMsg.Data[0] = ChgOpenSrc;
+                chgDbgMsg.Data[1] = BatStatus.Bits.Cmos;
+                chgDbgMsg.Data[2] = BatStatus.Bits.Chg;
+                chgDbgMsg.Data[3] = BatStatus.Bits.AfeChg;
+                chgDbgMsg.Data[4] = BatStatus.Bits.AfeDsg;
+                chgDbgMsg.Data[5] = BatStatus.Bits.Dis;
+                chgDbgMsg.Data[6] = (u8)BmsGetWorkMode();
+                chgDbgMsg.Data[7] = (u8)(MtBmsAllow.bit.ChgMosAllow | (MtBmsAllow.bit.DisMosAllow<<1) | (BatStatus.Bits.ChgPlugin<<2) | (BatStatus.Bits.DetIn<<3));
+                queue_push_back(MtTxQueue, &chgDbgMsg);
+            }
         }
     }
+#endif
 }
 
 /*自动恢复的场景，如果canerr，且端口电压很低，放电异常或故障恢复，需要重新尝试连接*/
@@ -2240,6 +2259,10 @@ u8 ReadSingleBatFlag(void)
 {
 	return multiCondition.bit.singlebat;
 }
+u8 ReadOtherBatMsgSeen(void)
+{
+	return OtherBatMsgSeen;
+}
 u8 ReadIsMinBatFlag(void)
 {
 	return multiCondition.bit.isminbat;
@@ -2259,6 +2282,10 @@ u8 ReadDisOffDelay(void)
 u8 ReadMyAddr(void)
 {
 	return MyAddr;
+}
+u8 ReadAddrConflict(void)
+{
+	return AddrConflictMark;
 }
 /*增加针对单包且mos开启，休眠后再唤醒，置位一个标志SingleMosOnMark，当canerr置位不影响正常工作，直到id移除或单机标志解除或有电流*/
 /*当前单包且休眠前dmos处于开启,则自主唤醒不识别canerr  SingleMosOnMark缓冲在Batstatusbakcheck[3];*/

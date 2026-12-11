@@ -19,6 +19,7 @@
 
 MainDef u8 TimerBmsFlag;
 
+
 typedef enum
 {
 	BMS_WORK_IDLE,      						// 空闲模式

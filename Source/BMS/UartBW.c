@@ -477,7 +477,7 @@ void FuncProduce(u8 RW_Flag)
 	        else
 	        {	        
             	UartBuf[5] = 1;
-            	UartBuf[5] = 0;
+            	UartBuf[6] = 0;
             }
         }
 		break;

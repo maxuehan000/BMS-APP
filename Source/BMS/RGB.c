@@ -48,6 +48,7 @@ static const RGB_COLOR CLR_RED    = {255,   0,   0};
 static const RGB_COLOR CLR_GREEN  = {  0, 255,   0};
 static const RGB_COLOR CLR_YELLOW = {255, 255,   0};
 static const RGB_COLOR CLR_BLUE   = {  0,   0, 255};
+static const RGB_COLOR CLR_PURPLE = {255,   0, 255};
 static const RGB_COLOR CLR_BLACK  = {  0,   0,   0};
 
 /* ==================== DMA 发送缓冲 ==================== */
@@ -337,6 +338,14 @@ void RGBPwmUp(void)
     {
         gLedTrigger = LED_IMBALANCE;
         RGBSingleFastBlink(&CLR_YELLOW, tick);
+        return;
+    }
+
+    /* 3.5 并包地址冲突 -> 紫色快闪 2Hz (优先级高于充电显示) */
+    if (ReadAddrConflict())
+    {
+        gLedTrigger = LED_ADDR_CONFLICT;
+        RGBFastBlink(&CLR_PURPLE, tick);
         return;
     }
 

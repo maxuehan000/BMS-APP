@@ -108,11 +108,35 @@ void AtOnceSaveDataRead(void)
  输入参数  : POWER_DOWN_SAVE_ADDR 掉电保存数据结构首址   DataFlashPowerDownSave  掉电保存的数据
  返 回 值  : DataFlashPowerDownSave  掉电保存的数据
 *****************************************************************************/
+static u8 PowerDownSaveDataCmp(void)
+{
+	u16 i;
+	u16 len = (u16)(sizeof(DataFlashPowerDownSave) / 4);
+	volatile u32 *pFlash = (volatile u32 *)(FLASH_DATA_BASE_ADDR + POWER_DOWN_SAVE_ADDR);
+	u32 *pData = (u32 *)&DataFlashPowerDownSave;
+
+	for (i = 0; i < len; i++)
+	{
+		if (pFlash[i] != pData[i])
+		{
+			return 0;			// 存在差异，需要写入
+		}
+	}
+	return 1;					// 内容一致，跳过重复擦写
+}
+
 void PowerDownSaveDataWrite(void)
 {
 #ifdef DATA_CRC_VERIFY
 	DataFlashPowerDownSave.Crc = CrcCalc(((u8 *)&DataFlashPowerDownSave)+4, sizeof(DataFlashPowerDownSave)-8);	// BootMark 4字节不纳入校验
 #endif
+
+	/* 写入比对：Flash 已存内容与待写数据一致时不重复擦写，延长 Flash 寿命 */
+	if (PowerDownSaveDataCmp())
+	{
+		return;
+	}
+
 	HwDataUnlock();
 	HwDataPageWrite(POWER_DOWN_SAVE_ADDR, (u32 *)&DataFlashPowerDownSave, sizeof(DataFlashPowerDownSave)/4); //调用此代码必须保证地址范围在一个page内
 	HwDataLock();
