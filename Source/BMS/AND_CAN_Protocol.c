@@ -758,6 +758,50 @@ void SL_CanMtStateMsgTransmit(void)
 
 #endif
 
+#if 0	// 屏蔽 CAN1 诊断测试帧(0x7A0/0x7C0)
+/* 诊断: CAN2并包通信状态测试帧, ID=0x7A0+addr */
+void SL_CanMzStateDiagTransmit(void)
+{
+	u8 MyId = 0;
+	CanTxMessage TxMsg = {0};
+
+	MyId = MultiCanAddr();
+	TxMsg.IDE   = CAN_ID_STD;
+	TxMsg.RTR   = CAN_RTRQ_DATA;
+	TxMsg.StdId = 0x7A0 + MyId;			// CAN2诊断帧
+	TxMsg.DLC   = 8;
+
+	TxMsg.Data[0] = ReadMtOkMark();				// CAN2握手: 0/0x5A已广播/0x5B成功
+	TxMsg.Data[1] = ReadNoMainComMark();			// 主板通讯超时计数(>=0x5A触发CanErr)
+	TxMsg.Data[2] = (u8)ReadNoMainTimer();			// NoMainTimer低8位
+	TxMsg.Data[3] = (u8)(ReadNoMainTimer()>>8);		// NoMainTimer高8位
+	TxMsg.Data[4] = BatStatus.Bits.CanErr;			// CAN2通信异常标志
+	TxMsg.Data[5] = ReadOtherBatMsgSeen();			// 是否收到对端报文(0x5A=收到)
+	TxMsg.Data[6] = MyId;							// 本包并包地址
+	TxMsg.Data[7] = (BatStatus.Bits.DetIn) | (BatStatus.Bits.ChgPlugin<<1)
+	              | (BatStatus.Bits.KeyOn<<2) | (BatStatus.Bits.Active<<3)
+	              | (ReadSingleBatFlag()<<4) | (ReadAddrConflict()<<5);	// 在位/充电器/开机/激活/单包/冲突
+
+	queue_push_back(AndTxQueue, &TxMsg);
+
+	/* 第二帧: CAN2 错误状态诊断帧, ID=0x7C0+addr, 用于确认是否进入 BusOff/错误计数累积 */
+	TxMsg.StdId = 0x7C0 + MyId;
+	TxMsg.DLC   = 8;
+	TxMsg.Data[0] = (u8)CAN_GetLSBTransmitErrCounter(CAN2);	// TEC 发送错误计数(低8位)
+	TxMsg.Data[1] = (u8)CAN_GetReceiveErrCounter(CAN2);			// REC 接收错误计数
+	TxMsg.Data[2] = (u8)CAN_GetLastErrCode(CAN2);				// LEC 最后错误码
+	TxMsg.Data[3] = ((CAN_GetFlagSTS(CAN2, CAN_FLAG_BOFFL)==SET) ? 0x04 : 0x00)
+	               | ((CAN_GetFlagSTS(CAN2, CAN_FLAG_EPVFL)==SET) ? 0x02 : 0x00)
+	               | ((CAN_GetFlagSTS(CAN2, CAN_FLAG_EWGFL)==SET) ? 0x01 : 0x00);	// bit2=BusOff bit1=ErrorPassive bit0=ErrorWarning
+	TxMsg.Data[4] = MyId;								// 本包地址
+	TxMsg.Data[5] = ReadMtOkMark();						// 握手状态(对照)
+	TxMsg.Data[6] = 0;
+	TxMsg.Data[7] = 0;
+	queue_push_back(AndTxQueue, &TxMsg);
+}
+
+#endif
+
 void SlCanBmsReceiveProcess(void)
 {
 	u8 cmd = 0;
@@ -773,6 +817,15 @@ void SlCanBmsReceiveProcess(void)
 	BatStatus.Bits.Sleep   = 0;		// 退出休眠
 	SleepOrPowerOffPause();			// 暂停休眠/关机倒计时
 	AndCanInfo.DetInWaitTimer = 500;	// 唤醒后等待在位检测5s(500*10ms)
+	/* CAN2 重连判定: CAN1 收到对端包(0x1B0段, addr不同)的标准帧 → 通知重连策略 */
+	MyId1 = MultiCanAddr() & 0x0F;
+	MyId2 = (u8)SlCanRxMsgNow.StdId & 0x0F;
+	if ((SlCanRxMsgNow.StdId >= SL_CAN_ECU_ID1) && (SlCanRxMsgNow.StdId < (SL_CAN_ECU_ID1 + 0x10))
+		&& (MyId1 != 0) && (MyId2 != 0) && (MyId1 != MyId2))
+	{
+		MtReconnectNotifyPeerSeenOnCan1();
+	}
+
 	
 	if(SlCanRxMsgNow.StdId == 0x1c3)
 	{
@@ -1025,6 +1078,7 @@ void AndCanTransmitProcess(void)
 			SL_CanBmsMsgTransmit(STD_BMS_INFO2);
 			SL_CanBmsMsgTransmit(STD_BMS_INFO3);
 			SL_CanBmsMsgTransmit(STD_BMS_INFO4);
+			// 屏蔽 CAN1 诊断帧: SL_CanMzStateDiagTransmit();
 			// 屏蔽 CAN1 状态帧: SL_CanMtStateMsgTransmit();
 
 #if 1

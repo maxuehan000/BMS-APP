@@ -328,6 +328,16 @@ void BmsMosCheck(void)
 			BatStatus.Bits.Cmos = 0;						// 覆盖放电模式强制开Cmos等一切路径, 防止高压包对低压包对充
 		}
 	}
+	if(ReadMtReconnectState() != 0)						// CAN2重连过程中: 禁止开充电MOS
+	{
+		BatStatus.Bits.Cmos = 0;
+	}
+	if(ReadMtReconnectState() == 2)					// 24s重连超时: 断开所有MOS(充放电都断)
+	{
+		BatStatus.Bits.Dmos = 0;
+		BatStatus.Bits.PDmos = 0;
+		PRE_DIS_OFF();
+	}
 }
 
 /* 调试导出: 供 UartDebug 打印 MOS 状态机内部量 */

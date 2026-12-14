@@ -76,6 +76,7 @@ u8 CalibPackVol(u8 *uartbuf)
         DATA_VOL_K_PACK = VOL_K_DEFAULT;
     }
 		
+		AtOnceSaveDataWrite();		// P+电压校准K值落盘(原漏掉此调用, 导致下电后K值丢失)
 		return 1;
 	
 }

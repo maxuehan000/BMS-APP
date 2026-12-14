@@ -70,6 +70,8 @@ extern u8 ReadMtOutputState(void);
 extern u8 ReadMtChgPluginState(void);
 extern u8 ReadOtherChgPluginState(void);
 extern u8 ReadMtOkMark(void);
+extern u8 ReadNoMainComMark(void);
+extern u16 ReadNoMainTimer(void);
 extern u8 ReadOtherBatMsgSeen(void);
 extern u8 ReadSingleBatFlag(void);
 extern u8 ReadIsMinBatFlag(void);
@@ -78,6 +80,9 @@ extern u8 ReadDisOnDelay(void);
 extern u8 ReadDisOffDelay(void);
 extern u8 ReadMyAddr(void);
 extern u8 ReadAddrConflict(void);
+extern void MtReconnectNotifyPeerSeenOnCan1(void);
+extern void MtReconnectCtrl(void);
+extern u8 ReadMtReconnectState(void);
 /*当前单包且休眠前dmos处于开启,则自主唤醒不识别canerr*/
 extern u8 SingleAndMosOnCheck(void);
 extern void SetSingleMosOnState(void);

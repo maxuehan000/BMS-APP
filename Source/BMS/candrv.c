@@ -44,32 +44,18 @@ queue MtTxQueue = queue(CanTxMessage, 16);
 void MtCanFilterInit(void)
 {
     CAN_FilterInitType CAN_FilterInitStructure;
-    u32 filter_std;
-    u32 filter_mask;
 
     CAN_FilterInitStructure.Filter_Mode           = CAN_Filter_IdMaskMode;
     CAN_FilterInitStructure.Filter_Scale          = CAN_Filter_32bitScale;
     CAN_FilterInitStructure.Filter_FIFOAssignment = CAN_FIFO0;
     CAN_FilterInitStructure.Filter_Act            = ENABLE;
 
-    /* Filter 0: 并包广播 0x1A0~0x1AF (掩码 0x7F0) */
+    /* 与 CAN1 保持一致: 掩码全0不过滤, 接收所有ID, 由软件按ID分发 */
     CAN_FilterInitStructure.Filter_Num            = 0;
-    filter_std  = (0x1A0UL << 21);
-    filter_mask = (0x7F0UL << 21);
-    CAN_FilterInitStructure.Filter_HighId         = (u16)(filter_std >> 16);
-    CAN_FilterInitStructure.Filter_LowId          = (u16)(filter_std);
-    CAN_FilterInitStructure.FilterMask_HighId     = (u16)(filter_mask >> 16);
-    CAN_FilterInitStructure.FilterMask_LowId      = (u16)(filter_mask);
-    CAN2_InitFilter(&CAN_FilterInitStructure);
-
-    /* Filter 1: 测试指令 0x2A0 (精确匹配) */
-    CAN_FilterInitStructure.Filter_Num            = 1;
-    filter_std  = (0x2A0UL << 21);
-    filter_mask = (0x7FFUL << 21);
-    CAN_FilterInitStructure.Filter_HighId         = (u16)(filter_std >> 16);
-    CAN_FilterInitStructure.Filter_LowId          = (u16)(filter_std);
-    CAN_FilterInitStructure.FilterMask_HighId     = (u16)(filter_mask >> 16);
-    CAN_FilterInitStructure.FilterMask_LowId      = (u16)(filter_mask);
+    CAN_FilterInitStructure.Filter_HighId         = 0;
+    CAN_FilterInitStructure.Filter_LowId          = 0;
+    CAN_FilterInitStructure.FilterMask_HighId     = 0;
+    CAN_FilterInitStructure.FilterMask_LowId      = 0;
     CAN2_InitFilter(&CAN_FilterInitStructure);
 
     CAN_INTConfig(CAN2, CAN_INT_FMP0, ENABLE);

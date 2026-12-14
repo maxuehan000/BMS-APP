@@ -1513,6 +1513,8 @@ void HandleCompCur(unionmultiCondition  *pmultiCondition);
 void CheckSingleMosOnMarkToClr(void);
     CheckSingleMosOnMarkToClr();/*单包开mos标志清除判断*/
 
+	MtReconnectCtrl();	/* CAN2 重连策略(每100ms重启, 24s超时断开) */
+
 #if 0	// 屏蔽并包调试帧(0x1F0)与充电MOS调试帧(0x1F8), 仅保留并包帧0x1A0
     /* 并包调试帧 0x1F0+MyAddr(0x1F1/0x1F2): 无串口环境下周期(50ms)广播并包关键状态, 供CAN工具观测 */
     {
@@ -1578,7 +1580,7 @@ void CanErrReCheck(void)
     static u8 rewaitmark;
     if(BatStatus.Bits.CanErr&&BatStatus.Bits.DetIn&&BatStatus.Bits.Active)
     {
-        if(BatData.VolPack<CELL_NUM*BAT_MIN_VALUE)
+      //  if(BatData.VolPack<CELL_NUM*BAT_MIN_VALUE)
         {
             if(rewaitmark==0X5A)
             {
@@ -1606,6 +1608,90 @@ void CanErrReCheck(void)
 //         powerondelay = 0;
 //         delaycheckpacknovolpoweron = 0;
 //		}
+}
+
+/* CAN2 重连策略: CAN1 收到对端包但 CAN2 未握手时, 每100ms重启一次CAN2连接,
+   24s 内仍连不上则断开所有 MOS(充放电都断), 且重连过程中禁止开充电MOS */
+static u8  MtReconnectEn;       /* 0=未触发 1=重连中 2=超时断开 */
+static u16 MtReconnectTick;     /* 10ms tick 计数, 每10次=100ms 重启一次 */
+static u16 MtReconnectTimer;    /* 10ms tick 计数, 2400=24s */
+static u16 MtReconnectPeerTimer;/* 对端包在CAN1存活计时, 500=5s, 减到0表示对端包已消失 */
+
+/* CAN1 收到对端包帧时调用: 刷新对端存活计时; 若 CAN2 未握手则启动重连 */
+void MtReconnectNotifyPeerSeenOnCan1(void)
+{
+    MtReconnectPeerTimer = 500;  /* 刷新: 对端包仍在 CAN1 上 */
+
+    if (OtherBatMsgSeen != 0x5a && MT_OkMark != 0x5b)
+    {
+        if (MtReconnectEn == 0)
+        {
+            MtReconnectEn = 1;
+            MtReconnectTick = 0;
+            MtReconnectTimer = 0;
+        }
+    }
+}
+
+/* 重连状态机(每10ms由MTCanCtrl调用): 每100ms重启一次, 24s超时断开;
+   对端包在CAN1上消失(连续5s无对端帧)后恢复MOS正常判定 */
+void MtReconnectCtrl(void)
+{
+    if (MtReconnectEn == 0)
+        return;
+
+    /* 对端包存活计时递减, 减到0表示对端包已离开CAN1 → 解除重连/断开, 恢复MOS正常判定 */
+    if (MtReconnectPeerTimer > 0)
+    {
+        MtReconnectPeerTimer--;
+        if (MtReconnectPeerTimer == 0)
+        {
+            MtReconnectEn = 0;
+            MtReconnectTick = 0;
+            MtReconnectTimer = 0;
+            return;
+        }
+    }
+
+    /* CAN2 已连上(收到对端或握手成功): 退出重连 */
+    if (OtherBatMsgSeen == 0x5a || MT_OkMark == 0x5b)
+    {
+        MtReconnectEn = 0;
+        MtReconnectTick = 0;
+        MtReconnectTimer = 0;
+        MtReconnectPeerTimer = 0;
+        return;
+    }
+
+    /* 重连中(状态1): 计数并周期重启; 超时(状态2)保持断开, 直到对端包消失 */
+    if (MtReconnectEn == 1)
+    {
+        MtReconnectTimer++;
+        if (MtReconnectTimer >= 2400)   /* 24s 超时 */
+        {
+            MtReconnectEn = 2;           /* 超时断开 */
+            return;
+        }
+
+        /* 每 100ms 重新初始化一次 CAN2(硬件重init + 复位握手状态) */
+        if (++MtReconnectTick >= 10)
+        {
+            MtReconnectTick = 0;
+            MtHwCanInit();          /* 重新初始化 CAN2 外设: CAN_DeInit + CAN_Init + 过滤器重配 */
+            MyAddr = 0;
+            BroadcastMark = 0;
+            MT_OkMark = 0;
+            OtherBatMsgSeen = 0;
+            NoMainTimer = 0;
+        }
+    }
+    /* 状态2(超时断开): 保持断开, 仅等对端包消失后恢复 */
+}
+
+/* 供 BmsCtrl 查询: 0=正常 1=重连中 2=超时断开 */
+u8 ReadMtReconnectState(void)
+{
+    return MtReconnectEn;
 }
 
 #ifdef ADCOMPUTERIR
@@ -2254,6 +2340,14 @@ u8 ReadOtherChgPluginState(void)
 u8 ReadMtOkMark(void)
 {
 	return MT_OkMark;
+}
+u8 ReadNoMainComMark(void)
+{
+	return noMainComMark;
+}
+u16 ReadNoMainTimer(void)
+{
+	return NoMainTimer;
 }
 u8 ReadSingleBatFlag(void)
 {
