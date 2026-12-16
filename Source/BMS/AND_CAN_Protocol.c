@@ -258,7 +258,7 @@ void AndHwCanInit(void)
     CAN_InitStructure.TTCM              = DISABLE;
     CAN_InitStructure.ABOM              = ENABLE;
     CAN_InitStructure.AWKUM             = DISABLE;
-    CAN_InitStructure.NART              = DISABLE;
+    CAN_InitStructure.NART              = ENABLE;
     CAN_InitStructure.RFLM              = DISABLE;
     CAN_InitStructure.TXFP              = ENABLE;
     CAN_InitStructure.OperatingMode     = CAN_Normal_Mode;

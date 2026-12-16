@@ -1580,7 +1580,7 @@ void CanErrReCheck(void)
     static u8 rewaitmark;
     if(BatStatus.Bits.CanErr&&BatStatus.Bits.DetIn&&BatStatus.Bits.Active)
     {
-      //  if(BatData.VolPack<CELL_NUM*BAT_MIN_VALUE)
+        if(BatData.VolPack<CELL_NUM*BAT_MIN_VALUE)
         {
             if(rewaitmark==0X5A)
             {
